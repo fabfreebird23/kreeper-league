@@ -4277,16 +4277,16 @@ def render_lottery() -> None:
 
     lid = LEAGUE["sleeper_league_id"]
 
-    if not lottery.season_is_complete(lid):
+    if not lottery.regular_season_complete(lid):
         proj = lottery.live_projection(lid)
         if proj is not None:
-            st.caption("Live approximation — shifts every week until the season ends.")
+            st.caption("If the regular season ended today. The odds lock when it does: worst record, most balls.")
             items = [(
                 r["owner"], r["proj_weight"],
                 f'{r["wins"]}-{r["losses"]} · {r["points_for"]:.0f} PF · '
-                f'{r["p_consolation"] * 100:.0f}% consolation-bound'
+                f'{_ordinal(r["standing"])} in the standings'
             ) for r in proj]
-            _lottery_bar_panels(items, eyebrow="Live projection · current record",
+            _lottery_bar_panels(items, eyebrow="Live · current standings",
                                  weight_label="Projected Ball Weights",
                                  weight_fmt=lambda w: f"{w:.1f}")
             return
@@ -4303,7 +4303,7 @@ def render_lottery() -> None:
         st.caption("Pre-season approximation — no games played yet.")
         items = [(
             r["owner"], r["proj_weight"],
-            f'Power rank {r["power_rank"]} · {r["p_consolation"] * 100:.0f}% consolation-bound'
+            f'Power rank {r["power_rank"]}'
         ) for r in proj]
         _lottery_bar_panels(items, eyebrow="Pre-season projection · power score",
                              weight_label="Projected Ball Weights",
@@ -4312,16 +4312,15 @@ def render_lottery() -> None:
 
     tiers = lottery.final_tiers(lid)
     if tiers is None:
-        st.warning("The season shows complete but tiers couldn't be computed — "
-                   "check that both brackets are fully decided on Sleeper.")
+        st.warning("The regular season shows complete but the odds couldn't be computed.")
         return
+    weights_by_owner = {oid: info["weight"] for oid, info in tiers.items()}
 
-    items = [(
+    items = sorted(((
         oid, info["weight"],
-        f'{"Consolation" if info["tier"] == "consolation" else "Championship"} · '
-        f'{info["bracket_placement"]} place'
-    ) for oid, info in tiers.items()]
-    _lottery_bar_panels(items, eyebrow="Weighted by final standing",
+        f'{info["wins"]}-{info["losses"]} · {_ordinal(info["standing"])} in the regular season'
+    ) for oid, info in tiers.items()), key=lambda x: -x[1])
+    _lottery_bar_panels(items, eyebrow="Locked · regular-season standings, worst to first",
                          weight_label="Final Ball Weights", weight_fmt=lambda w: f"{w:g}")
 
     record = storage.load_lottery(SEASON)
@@ -4376,14 +4375,11 @@ _RULES_SECTIONS = [
                                "the cost round, it slots at your next-highest owned pick."),
     ]),
     ("Draft-Order Lottery", [
-        ("Reseeded 2026", "Lottery odds now run off placement WORST-to-best within each bracket, so "
-                           "the last-place team (who buys the draft meal) gets the single best odds. "
-                           "Previously the bracket champions got the best odds."),
-        ("Ball weights", "25 / 22 / 19 / 14 / 10 / 6 / 3 / 1 — unchanged by the reseed; only which "
-                          "placement maps to which weight changed."),
-        ("Order", "Consolation bracket last place gets the best odds, up through the consolation "
-                   "champion; then the 4th-place playoff finisher, up through the league champion, "
-                   "who gets the worst odds overall."),
+        ("Regular season, worst to first", "Lottery odds run off the final REGULAR-SEASON standings: "
+                           "the worst record gets the most balls (and buys the draft meal), the best record "
+                           "the fewest. Ties on record go to points for. The playoffs don't change the odds."),
+        ("Ball weights", "25 / 22 / 19 / 14 / 10 / 6 / 3 / 1, from the last-place team up to first."),
+        ("Consolation bracket", "Plays only for the FAAB pot (5th place), not for draft position."),
         ("Sets position directly", "Lottery rank 1 drafts 1st overall — this is a draft POSITION, "
                                     "not a 'choose your slot' selection order."),
     ]),

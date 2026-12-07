@@ -108,83 +108,7 @@ def test_season_is_complete_requires_both_brackets():
         assert lottery.season_is_complete("fake") is True
 
 
-def test_final_tiers_returns_none_when_incomplete():
-    rosters = _rosters({1: "A", 2: "B", 3: "C", 4: "D"})
-    with patch("kreeper.sleeper.get_rosters", return_value=rosters), \
-         patch("kreeper.sleeper.get_winners_bracket", return_value=[]), \
-         patch("kreeper.sleeper.get_losers_bracket", return_value=[]):
-        assert lottery.final_tiers("fake") is None
-
-
-def test_final_tiers_matches_2025_kreeper_league_result():
-    """Real 2025 bracket data, scored under the CURRENT (2026-vote, inverted)
-    rule — so the expected order below is the mirror of what actually ran in
-    2025, when placement mapped straight onto rank.
-
-    Still pulls double duty as the regression test for the real Sleeper bug:
-    the bracket API had the wrong winner recorded for both round-1
-    consolation games (confirmed against actual matchup scores), so
-    placements must come from real per-round points, never the bracket's own
-    w/l fields. This fixture mirrors that exact scenario: round-1
-    "advancement" pairs the TRUE round-1 winners together in round 2 (as
-    Sleeper's real schedule did), but no w/l field is present anywhere —
-    only real scores decide who won each game, at every round.
-    """
-    # roster_id -> owner, matching this league's real 2025 role mapping
-    r2o = {1: "jared", 2: "chase", 3: "brandon", 4: "ned",
-           5: "mike", 6: "heath", 7: "branigan", 8: "tanner"}
-    rosters = _rosters(r2o)
-
-    # Championship: round1 (chase vs mike, tanner vs jared); round2 final
-    # pairs the two round1 winners (mike, tanner) for placement 1/2, and the
-    # two round1 losers (chase, jared) for placement 3/4.
-    wb = _bracket_2round(r1=[(2, 5), (8, 1)], r2_p1=(5, 8), r2_p3=(2, 1))
-    # Consolation: round1 (heath vs brandon, ned vs branigan); round2 final
-    # pairs the two round1 winners (brandon, branigan) for placement 1/2, and
-    # the two round1 losers (heath, ned) for placement 3/4 — matching the
-    # REAL 2025 schedule exactly.
-    lb = _bracket_2round(r1=[(6, 3), (4, 7)], r2_p1=(7, 3), r2_p3=(6, 4))
-
-    # Real (decisive-in-one-week-so-it's-easy-to-verify) scores reproducing
-    # the actual result pattern: round1 winners = brandon, branigan, mike,
-    # tanner; round2: brandon beats branigan, heath beats ned (narrowly),
-    # tanner beats mike, jared beats chase. Week 14/16 are all-zero so each
-    # round's total is decided entirely by week 13/15 (easier to verify by
-    # inspection); playoff_round_type=2 still sums both weeks per round.
-    week_scores = {
-        13: {1: 10, 2: 10, 3: 20, 4: 10, 5: 15, 6: 8, 7: 14, 8: 18},
-        14: {1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0},
-        15: {1: 20, 2: 10, 3: 30, 4: 14, 5: 12, 6: 15, 7: 20, 8: 16},
-        16: {1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0},
-    }
-    # round1: chase(2)=10<mike(5)=15 -> mike; tanner(8)=18>jared(1)=10 -> tanner
-    #         heath(6)=8<brandon(3)=20 -> brandon; ned(4)=10<branigan(7)=14 -> branigan
-    # round2: mike(5)=12<tanner(8)=16 -> tanner; chase(2)=10<jared(1)=20 -> jared
-    #         branigan(7)=20<brandon(3)=30 -> brandon; ned(4)=14<heath(6)=15 -> heath (narrow)
-    with patch("kreeper.sleeper.get_rosters", return_value=rosters), \
-         patch("kreeper.sleeper.get_winners_bracket", return_value=wb), \
-         patch("kreeper.sleeper.get_losers_bracket", return_value=lb), \
-         patch("kreeper.sleeper.get_league", return_value=_league_settings(playoff_week_start=13, playoff_round_type=2)), \
-         patch("kreeper.sleeper.get_matchups", side_effect=_matchups_fn(week_scores)), \
-         patch("kreeper.config.lottery_weights", return_value=[25, 22, 19, 14, 10, 6, 3, 1]):
-        tiers = lottery.final_tiers("fake")
-
-    # 2026 vote INVERTED placement->rank within each bracket, so the same
-    # real 2025 bracket results now map to the mirror image of the order that
-    # actually ran that year: consolation LAST place (ned) takes the best
-    # odds, the league champion (tanner) the worst.
-    expected = {  # owner -> (rank, weight)
-        "ned": (1, 25), "heath": (2, 22), "branigan": (3, 19), "brandon": (4, 14),
-        "chase": (5, 10), "jared": (6, 6), "mike": (7, 3), "tanner": (8, 1),
-    }
-    for owner, (rank, weight) in expected.items():
-        assert tiers[owner]["rank"] == rank, (owner, tiers[owner])
-        assert tiers[owner]["weight"] == weight, (owner, tiers[owner])
-    assert all(tiers[o]["tier"] == "consolation" for o in ("brandon", "branigan", "heath", "ned"))
-    assert all(tiers[o]["tier"] == "championship" for o in ("tanner", "mike", "jared", "chase"))
-
-
-def test_final_tiers_ignores_bracket_api_placement_and_uses_real_scores():
+def test_bracket_placements_ignore_bracket_api_and_use_real_scores():
     """The exact regression this fix targets: even if a game's t1/t2 pairing
     looks like a normal bracket, the WINNER must come from real points, not
     any w/l-style field (this module never reads one — this test just
@@ -204,30 +128,6 @@ def test_final_tiers_ignores_bracket_api_placement_and_uses_real_scores():
     # Round1: A beats B, C beats D. Round2: A(100) beats C(1) -> A=1st, C=2nd;
     # D(100) beats B(1) in the losers' consolation game -> D=3rd, B=4th.
     assert placements == {1: 1, 2: 3, 3: 4, 4: 2}
-
-
-def test_final_tiers_weight_count_mismatch_raises():
-    """Both brackets fully decided (8 teams total) but config only has 3
-    weights configured — that's a real misconfiguration, so it should raise
-    loudly rather than silently mis-assign odds."""
-    rosters = _rosters({1: "A", 2: "B", 3: "C", 4: "D", 5: "E", 6: "F", 7: "G", 8: "H"})
-    wb = _bracket_2round(r1=[(1, 2), (3, 4)], r2_p1=(1, 3), r2_p3=(2, 4))
-    lb = _bracket_2round(r1=[(5, 6), (7, 8)], r2_p1=(5, 7), r2_p3=(6, 8))
-    scores = {
-        1: {1: 10, 2: 5, 3: 8, 4: 3, 5: 9, 6: 4, 7: 11, 8: 2},
-        2: {1: 10, 2: 1, 3: 8, 4: 2, 5: 9, 6: 1, 7: 11, 8: 2},
-    }
-    with patch("kreeper.sleeper.get_rosters", return_value=rosters), \
-         patch("kreeper.sleeper.get_winners_bracket", return_value=wb), \
-         patch("kreeper.sleeper.get_losers_bracket", return_value=lb), \
-         patch("kreeper.sleeper.get_league", return_value=_league_settings(playoff_week_start=1)), \
-         patch("kreeper.sleeper.get_matchups", side_effect=_matchups_fn(scores)), \
-         patch("kreeper.config.lottery_weights", return_value=[3, 2, 1]):
-        try:
-            lottery.final_tiers("fake")
-            assert False, "expected a ValueError for a weights/team-count mismatch"
-        except ValueError:
-            pass
 
 
 # --------------------------------------------------------------------- live_projection
@@ -266,3 +166,47 @@ def test_projection_favors_weakest_of_the_projected_consolation_group():
         rows = lottery.preseason_projection(power, playoff_teams=4)
     by_owner = {r["owner"]: r for r in rows}
     assert by_owner["weakest"]["proj_weight"] > by_owner["closest_to_cutoff"]["proj_weight"]
+
+
+# ------------------------------------------------- regular-season standings odds
+def _standing_rosters(rows):
+    """rows: [(owner, wins, losses, points_for)]"""
+    return [{"roster_id": i + 1, "owner_id": o, "settings": {"wins": w, "losses": l, "fpts": pf, "fpts_decimal": 0}}
+            for i, (o, w, l, pf) in enumerate(rows)]
+
+
+KREEPER_2026 = [("mike", 9, 3, 1884), ("brandon", 8, 4, 2052), ("chase", 8, 4, 2043), ("jared", 8, 4, 1873),
+                ("tanner", 5, 7, 1830), ("heath", 5, 7, 1647), ("branigan", 4, 8, 1639), ("ned", 1, 11, 1294)]
+
+
+def test_odds_run_worst_record_to_first_with_points_as_tiebreak():
+    with patch("kreeper.sleeper.get_rosters", return_value=_standing_rosters(KREEPER_2026)), \
+         patch("kreeper.config.lottery_weights", return_value=[25, 22, 19, 14, 10, 6, 3, 1]):
+        tiers = lottery.standings_tiers("fake")
+    weight = {o: v["weight"] for o, v in tiers.items()}
+    assert weight == {"ned": 25, "branigan": 22, "heath": 19, "tanner": 14,
+                      "jared": 10, "chase": 6, "brandon": 3, "mike": 1}
+    assert tiers["mike"]["standing"] == 1 and tiers["ned"]["standing"] == 8
+
+
+def test_final_tiers_waits_for_the_regular_season_to_finish():
+    rows = [(o, w, l - 1, pf) for o, w, l, pf in KREEPER_2026]      # one game short
+    league = {"settings": {"playoff_week_start": 13}}   # 12-game regular season
+    with patch("kreeper.sleeper.get_rosters", return_value=_standing_rosters(rows)), \
+         patch("kreeper.sleeper.get_league", return_value=league), \
+         patch("kreeper.config.lottery_weights", return_value=[25, 22, 19, 14, 10, 6, 3, 1]):
+        assert lottery.final_tiers("fake") is None
+    with patch("kreeper.sleeper.get_rosters", return_value=_standing_rosters(KREEPER_2026)), \
+         patch("kreeper.sleeper.get_league", return_value=league), \
+         patch("kreeper.config.lottery_weights", return_value=[25, 22, 19, 14, 10, 6, 3, 1]):
+        assert lottery.final_tiers("fake")["ned"]["weight"] == 25
+
+
+def test_weight_count_mismatch_raises():
+    with patch("kreeper.sleeper.get_rosters", return_value=_standing_rosters(KREEPER_2026)), \
+         patch("kreeper.config.lottery_weights", return_value=[3, 2, 1]):
+        try:
+            lottery.standings_tiers("fake")
+            assert False, "expected a ValueError for a weights/team-count mismatch"
+        except ValueError:
+            pass

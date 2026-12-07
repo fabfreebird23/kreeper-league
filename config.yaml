@@ -45,27 +45,14 @@ rules:
 # higher). 1.0 = no premium; 0.4 = treat a rookie like ~2.5× their ADP.
 mock_draft_rookie_factor: 0.4
 
-# Draft-order lottery. Next season's draft ORDER (not selection order — rank 1
+# Draft-order lottery. Next season's draft ORDER (not selection order: rank 1
 # in the lottery drafts 1st, rank N drafts last) is set by one combined
-# weighted draw across all num_teams teams. Reseeded by league vote (2026-08,
-# see the Rules page) to run off PLACEMENT, worst-to-best, within each
-# bracket — the whole point being the actual last-place team (who's on the
-# hook for the draft-night meal) gets the single best lottery odds, not
-# whoever happened to win the consolation bracket:
-#   * Consolation-bracket ("Chase for the Pick") teams occupy lottery ranks
-#     1..(num_teams/2) — best odds. The bracket's LAST-PLACE finisher gets
-#     the single best odds; the bracket CHAMPION gets the weakest odds of
-#     that group.
-#   * Championship-bracket (playoff) teams occupy the remaining ranks — worse
-#     odds, same inverted direction: the 4th-place playoff finisher (lost in
-#     round 1) gets the best odds of that group; the league CHAMPION gets the
-#     single worst odds overall.
-#   * `weights` has one entry per team, HIGHEST-first, mapped onto lottery
-#     ranks 1..N in order (rank 1 = weights[0] = best odds). Unchanged by the
-#     2026 vote — only which placement maps to which rank changed.
-#   * Placements are computed from real per-round scores (kreeper/lottery.py),
-#     never from Sleeper's own bracket w/l fields — those were found to be
-#     wrong for a multi-week playoff round in this league's real 2025 data.
+# weighted draw across all num_teams teams. The odds run off the final
+# REGULAR-SEASON standings, worst to first: the worst record (who also buys
+# the draft-night meal) gets weights[0], the best record the last weight.
+# Ties on record go to points for. The playoffs and the consolation bracket
+# don't touch the lottery; the consolation bracket plays only for the FAAB
+# pot. `weights` has one entry per team, HIGHEST-first.
 lottery:
   weights: [25, 22, 19, 14, 10, 6, 3, 1]
 
