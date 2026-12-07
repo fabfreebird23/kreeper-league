@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="kreeper-grid-hero" content="theme.py sizes this iframe by this marker">
+<title>Kreeper Playoff Grid</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&family=Orbitron:wght@600;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<style>
+:root{--cy:#5ad1ff;--pk:#ff5a8a}
+html,body{margin:0;height:100%;background:#000105;overflow:hidden;font-family:Inter,sans-serif}
+/* ---- 1: the Grid */
+.stage{position:relative;height:100%;border-radius:12px;overflow:hidden;background:#000105;
+  box-shadow:inset 0 0 0 1px rgba(90,209,255,.35),inset 0 0 40px rgba(59,111,209,.15)}
+.stage::before,.stage::after{content:"";position:absolute;width:20px;height:20px;border:2px solid var(--cy);z-index:3;pointer-events:none;filter:drop-shadow(0 0 4px var(--cy))}
+.stage::before{left:8px;top:8px;border-right:0;border-bottom:0}.stage::after{right:8px;bottom:8px;border-left:0;border-top:0}
+.stage canvas{display:block;width:100%!important;height:100%!important;cursor:grab}
+.hud{position:absolute;z-index:4;pointer-events:none;font-family:Orbitron,sans-serif;text-transform:uppercase}
+.hud.t{left:0;right:0;top:16px;text-align:center;font-weight:800;font-size:clamp(14px,2.2vw,22px);letter-spacing:.22em;color:#e9f7ff;text-shadow:0 0 12px var(--cy)}
+.hud.t small{display:block;font:600 10px Orbitron;letter-spacing:.18em;color:#8fd8ff;opacity:.8;margin-top:4px}
+.hud.l,.hud.r{top:60px;font-weight:600;font-size:11px;letter-spacing:.16em}
+.hud.l{left:22px;color:var(--cy);text-shadow:0 0 8px var(--cy)} .hud.r{right:22px;color:var(--pk);text-shadow:0 0 8px var(--pk);text-align:right}
+.hud.l small,.hud.r small{display:block;font:500 10px Inter;letter-spacing:.04em;text-transform:none;color:#b8c7dd;text-shadow:none;margin-top:3px}
+.hud.b{left:16px;bottom:12px;font-size:10px;letter-spacing:.14em;color:#8fd8ff;opacity:.75}
+.fallback{position:absolute;inset:0;display:none;align-items:center;justify-content:center;color:var(--muted);font-size:13px}
+
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+    <div class="hud t">The Grid · Playoffs<small>__SUB__</small></div>
+    <div class="hud l">Title odds<small>__LSUB__</small></div>
+    <div class="hud r">FAAB pot odds<small>consolation · <b style="color:#fff">$__POTN__ in the pot</b> · 5th takes the rest after 3rd's refund</small></div>
+    <div class="hud b">drag to look around · double-tap to replay</div>
+    <div class="fallback" id="fb">The 3D view needs WebGL.</div>
+  </div>
+<script>
+const TOWERS = __TOWERS__;
+const CHAMP_IMG = __CHAMP__;
+const POT = __POT__;
+const PRIZE = __PRIZE__;
+const CHAMP_LABEL = __CHAMP_LABEL__, CHAMP_SUB = __CHAMP_SUB__, CHAMP_OUT = __CHAMP_OUT__;
+const MAXW = Math.max(...TOWERS.filter(t => t.side === 'W').map(t => t.pct)), MAXL = Math.max(...TOWERS.filter(t => t.side === 'L').map(t => t.pct));
+const CHH = 5.2, CHW = CHH * 218 / 256;
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(function(){
+  const stage = document.getElementById('stage');
+  let ok = false; try { const c = document.createElement('canvas'); ok = !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch(e){}
+  if (!ok || !window.THREE){ document.getElementById('fb').style.display = 'flex'; return; }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const CY = 0x5ad1ff, PK = 0xff5a8a, GOLD = 0xf0c35e;
+  const W = () => stage.clientWidth, H = () => stage.clientHeight;
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const renderer = new THREE.WebGLRenderer({antialias:true, alpha:false});
+  renderer.setPixelRatio(dpr); renderer.setSize(W(), H()); renderer.setClearColor(0x000105);
+  stage.appendChild(renderer.domElement);
+  const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0x000105, 18, 42);
+  const cam = new THREE.PerspectiveCamera(36, W()/H(), .1, 120);
+  // floor grid
+  const g1 = new THREE.GridHelper(80, 80, 0x2a5bb0, 0x12285a); g1.material.transparent = true; g1.material.opacity = .55; scene.add(g1);
+  const g2 = new THREE.GridHelper(80, 16, 0x3b6fd1, 0x3b6fd1); g2.position.y = .002; g2.material.transparent = true; g2.material.opacity = .35; scene.add(g2);
+
+  function tex(w, h, draw){ const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; }
+  function sprite(t, sx, sy, dim){ const m = new THREE.SpriteMaterial({map:t, transparent:true, depthWrite:false, color: dim ? 0xb4b4b4 : 0xffffff}); const s = new THREE.Sprite(m); s.scale.set(sx, sy, 1); return s; }
+  function label(txt, color, size, w){ return tex(w || 512, 128, (g, cw, ch) => { g.font = `800 ${size}px Orbitron`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.shadowColor = color; g.shadowBlur = 18; g.fillStyle = color; g.fillText(txt, cw/2, ch/2); g.shadowBlur = 0; g.fillStyle = '#ffffff'; g.globalAlpha = .55; g.fillText(txt, cw/2, ch/2); }); }
+  function faceTex(src, ring){ const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); const t = new THREE.CanvasTexture(c);
+    const im = new Image(); im.onload = () => { g.save(); g.beginPath(); g.arc(128,128,110,0,Math.PI*2); g.clip(); g.drawImage(im,18,18,220,220); g.restore();
+      g.lineWidth = 14; g.strokeStyle = ring; g.shadowColor = ring; g.shadowBlur = 14; g.beginPath(); g.arc(128,128,114,0,Math.PI*2); g.stroke(); t.needsUpdate = true; }; im.src = src; return t; }
+  const hexs = c => '#' + c.toString(16).padStart(6, '0');
+
+  // bracket layout: towers at the outer edges, lines run inward to the trophy (left) and the FAAB pot (right)
+  const ZS = [-3.6, -1.2, 1.2, 3.6], X0 = 7.4, XS = 5.2, XF = 2.9, XT = 1.35;
+  const paths = [], towers = [];
+  function seg(a, b, color, w){ const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(len + w, .03, w), new THREE.MeshBasicMaterial({color, transparent:true, opacity:.85}));
+    m.position.set((a.x + b.x)/2, .03, (a.z + b.z)/2); m.rotation.y = -Math.atan2(dz, dx); scene.add(m); }
+  TOWERS.forEach((t, i) => {
+    const left = t.side === 'W', k = i % 4, sgn = left ? -1 : 1;
+    const color = t.me ? GOLD : left ? CY : PK;
+    const x = sgn * X0, z = ZS[k], pairZ = k < 2 ? -2.4 : 2.4;
+    const pts = [{x, z}, {x: sgn*XS, z}, {x: sgn*XS, z: pairZ}, {x: sgn*XF, z: pairZ}, {x: sgn*XF, z: 0}, {x: sgn*XT, z: 0}];
+    for (let j = 0; j < pts.length - 1; j++) seg(pts[j], pts[j+1], left ? CY : PK, .07);
+    paths.push({pts, color});
+    const h = Math.max(.18, t.pct / Math.max(1, left ? MAXW : MAXL) * 4.2);
+    const grp = new THREE.Group(); grp.position.set(x, 0, z); scene.add(grp);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(.95, 1, .95), new THREE.MeshBasicMaterial({color, transparent:true, opacity:.16, depthWrite:false}));
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(.95, 1, .95)), new THREE.LineBasicMaterial({color}));
+    const cap = new THREE.Mesh(new THREE.PlaneGeometry(.95, .95), new THREE.MeshBasicMaterial({color, transparent:true, opacity:.75}));
+    cap.rotation.x = -Math.PI/2;
+    const body = new THREE.Group(); body.add(box, edges); grp.add(body, cap);
+    const fc = sprite(faceTex(t.img, hexs(color)), 1.15, 1.15, true); grp.add(fc);
+    const pl = sprite(label((t.pct < 1 && t.pct > 0 ? '<1' : Math.round(t.pct)) + '%', hexs(color), 76), 2.2, .55); grp.add(pl);
+    const nm = sprite(label(t.n.toUpperCase(), '#e6f3ff', 64), 2.8, .7); nm.position.set(sgn * -1.45, .35, 0); grp.add(nm);
+    towers.push({grp, body, cap, fc, pl, h, delay: (left ? 0 : .35) + k * .12});
+  });
+  // the trophy (left meet point) and the FAAB pot (right)
+  const trophy = new THREE.Group(); trophy.position.set(-XT + .1, 0, 0); scene.add(trophy);
+  const cupMat = new THREE.MeshBasicMaterial({color:GOLD, wireframe:true});
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(.55, .22, .9, 18, 2, true), cupMat); cup.position.y = 1.25;
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, .5, 8), new THREE.MeshBasicMaterial({color:GOLD})); stem.position.y = .6;
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(.42, .5, .25, 18), new THREE.MeshBasicMaterial({color:GOLD, transparent:true, opacity:.6})); base.position.y = .14;
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(.85, .025, 8, 48), new THREE.MeshBasicMaterial({color:GOLD})); halo.rotation.x = Math.PI/2; halo.position.y = .05;
+  trophy.add(cup, stem, base, halo);
+  const tl = sprite(label(PRIZE, '#f0c35e', 70), 2.2, .55); tl.position.set(0, 2.2, 0); trophy.add(tl);
+  const pick = new THREE.Group(); pick.position.set(XT - .1, 0, 0); scene.add(pick);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(.95, .05, 10, 48), new THREE.MeshBasicMaterial({color:PK})); ring.position.y = 1.1;
+  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(.85, .025, 8, 48), new THREE.MeshBasicMaterial({color:PK})); ring2.rotation.x = Math.PI/2; ring2.position.y = .05;
+  const p1 = sprite(label('$' + POT, '#ff5a8a', 86, 512), 2.0, .5); p1.position.y = 1.1;
+  const pl2 = sprite(label('FAAB POT', '#ffb3c7', 52), 2.4, .5); pl2.position.y = 2.0;
+  pick.add(ring, ring2, p1, pl2);
+  // last year's champion: a fading hologram between the two brackets
+  const ch = new THREE.Group(); ch.position.set(0, 0, -4.6); if (CHAMP_IMG) scene.add(ch);
+  const chTex = CHAMP_IMG ? new THREE.TextureLoader().load(CHAMP_IMG) : null;
+  const chMat = new THREE.MeshBasicMaterial({map:chTex, color:0x9a9a9a, transparent:true, opacity:.5, depthWrite:false});
+  const chM = new THREE.Mesh(new THREE.PlaneGeometry(CHW, CHH), chMat); chM.position.y = CHH / 2 + .05; ch.add(chM);
+  const chL = sprite(label(CHAMP_LABEL, '#9fe6ff', 44, 768), 3.6, .6); chL.position.set(0, .45, .6); ch.add(chL);
+  const chE = sprite(label(CHAMP_SUB, CHAMP_OUT ? '#ff5a8a' : '#9fe6ff', 40, 768), 3.2, .5); chE.position.set(0, 1.0, .6); ch.add(chE);
+
+  // light cycles: each team's color rides its line toward the middle
+  const cyc = paths.map((p, i) => {
+    const lens = []; let tot = 0; for (let j = 0; j < p.pts.length - 1; j++){ const l = Math.hypot(p.pts[j+1].x - p.pts[j].x, p.pts[j+1].z - p.pts[j].z); lens.push(l); tot += l; }
+    const head = new THREE.Mesh(new THREE.BoxGeometry(.34, .14, .14), new THREE.MeshBasicMaterial({color: p.color === GOLD ? GOLD : 0xffffff}));
+    const trail = new THREE.Mesh(new THREE.BoxGeometry(1, .08, .09), new THREE.MeshBasicMaterial({color:p.color, transparent:true, opacity:.9}));
+    scene.add(head, trail); return {p, lens, tot, head, trail, off: i * .37};
+  });
+  function at(c, d){ let j = 0; while (j < c.lens.length - 1 && d > c.lens[j]){ d -= c.lens[j]; j++; }
+    const a = c.p.pts[j], b = c.p.pts[j+1], f = Math.min(1, d / c.lens[j]); return {x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, ang: -Math.atan2(b.z - a.z, b.x - a.x)}; }
+
+  // bloom, rendered at full pixel ratio so it stays sharp
+  const RT = THREE.WebGLMultisampleRenderTarget || THREE.WebGLRenderTarget;
+  const target = new RT(W()*dpr, H()*dpr, {format: THREE.RGBAFormat});
+  const comp = new THREE.EffectComposer(renderer, target); comp.setPixelRatio && comp.setPixelRatio(dpr);
+  comp.addPass(new THREE.RenderPass(scene, cam));
+  const bloom = new THREE.UnrealBloomPass(new THREE.Vector2(W(), H()), .8, .4, .5); comp.addPass(bloom);
+
+  let yaw = 0, pitch = 0, drag = null, t0 = performance.now();
+  stage.addEventListener('pointerdown', e => { drag = {x: e.clientX, y: e.clientY, yaw, pitch}; stage.setPointerCapture(e.pointerId); });
+  stage.addEventListener('pointermove', e => { if (!drag) return; yaw = drag.yaw + (e.clientX - drag.x) * .005; pitch = Math.max(-.25, Math.min(.35, drag.pitch + (e.clientY - drag.y) * .003)); });
+  stage.addEventListener('pointerup', () => drag = null);
+  stage.addEventListener('dblclick', () => t0 = performance.now());
+  addEventListener('resize', () => { renderer.setSize(W(), H()); comp.setSize(W(), H()); cam.aspect = W()/H(); cam.updateProjectionMatrix(); });
+  const ease = t => 1 - Math.pow(1 - t, 3);
+  function frame(now){
+    const t = (now - t0) / 1000, sway = reduce ? 0 : Math.sin(now / 5200) * .12;
+    const a = yaw + sway, r = 17.5, el = 13.5 + pitch * 10;
+    const narrow = W() < 640 ? 1.35 : 1;
+    cam.position.set(Math.sin(a) * r * narrow, el * narrow, Math.cos(a) * r * narrow); cam.lookAt(0, 2.6, -.9);
+    towers.forEach(T => { const k = reduce ? 1 : ease(Math.max(0, Math.min(1, (t - T.delay) / 1.2)));
+      const h = Math.max(.001, T.h * k); T.body.scale.y = h; T.body.position.y = h / 2; T.cap.position.y = h + .002;
+      T.fc.position.y = h + .75; T.pl.position.y = h + 1.6; T.pl.material.opacity = k; });
+    cup.rotation.y = now / 1800; halo.scale.setScalar(1 + Math.sin(now / 500) * .04); ring.rotation.y = now / 900; ring2.scale.setScalar(1 + Math.sin(now / 480) * .05);
+    chMat.opacity = .42 + Math.sin(now / 900) * .1 - (Math.random() < .03 ? .25 : 0);
+    cyc.forEach(c => { const d = ((now / 1000 * 2.4 + c.off * c.tot) % (c.tot + 2.5));
+      const vis = !reduce && d < c.tot; c.head.visible = c.trail.visible = vis; if (!vis) return;
+      const p = at(c, d), q = at(c, Math.max(0, d - .9));
+      c.head.position.set(p.x, .1, p.z); c.head.rotation.y = p.ang;
+      c.trail.position.set((p.x + q.x)/2, .07, (p.z + q.z)/2); c.trail.rotation.y = p.ang; c.trail.scale.x = Math.max(.05, Math.hypot(p.x - q.x, p.z - q.z)); });
+    comp.render(); requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+});
+</script>
+</body></html>
