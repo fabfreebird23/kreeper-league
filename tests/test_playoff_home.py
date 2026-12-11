@@ -18,3 +18,94 @@ def test_seeded_bracket_is_1v4_2v3_and_5v8_6v7():
     assert [(m["t1"], m["t2"]) for m in lb if m["r"] == 1] == [("s5", "s8"), ("s6", "s7")]
     final = next(m for m in wb if m.get("p") == 1)
     assert final["t1_from"] == {"w": 1} and final["t2_from"] == {"w": 2}
+
+
+# ---- build_games: every bracket game, played or not ----
+SEEDS = {f"s{i}": i for i in range(1, 9)}
+ROUNDS = [[14, 15], [16, 17]]
+
+
+def _brackets():
+    return ph._seeded_bracket([f"s{i}" for i in range(1, 9)], 4)
+
+
+def _dist(o, wk):
+    return (100.0 + 10 * (9 - SEEDS[o]), 20.0)   # better seed projects higher
+
+
+def _known(scores, kind="final"):
+    """{week: {owner: (kind, value, sd, shown)}} from {week: {owner: pts}}."""
+    return {w: {o: (kind, p, 0.0, p) for o, p in row.items()} for w, row in scores.items()}
+
+
+def test_build_games_before_kickoff_has_round_one_set_and_round_two_open():
+    wb, lb = _brackets()
+    g = ph.build_games(wb, lb, ROUNDS, {}, _dist, SEEDS, {(0, 1, "s1"): 600}, 1000, 13)
+    assert set(g) == {"sf1", "sf2", "final", "third", "c1", "c2", "fifth", "seventh"}
+    assert (g["sf1"]["a"], g["sf1"]["b"]) == ("s1", "s4") and g["sf1"]["state"] == "future"
+    assert g["sf1"]["p_a"] == 60.0
+    assert [l["a"][0] for l in g["sf1"]["legs"]] == ["proj", "proj"]
+    assert g["final"]["a"] is None and g["final"]["cands_a"] == ["s1", "s4"] and g["final"]["cands_b"] == ["s2", "s3"]
+    assert g["seventh"]["cands_a"] == ["s5", "s8"] and g["fifth"]["state"] == "future"
+
+
+def test_build_games_live_round_one_keeps_score_so_far_and_better_seed_first():
+    wb, lb = _brackets()
+    known = {14: {"s1": ("live", 120.0, 15.0, 30.0), "s4": ("live", 110.0, 15.0, 41.5)}}
+    def dist(o, wk):     # like bracket_state's: a live week's projected final
+        k = known.get(wk, {}).get(o)
+        return (k[1], k[2]) if k else _dist(o, wk)
+    g = ph.build_games(wb, lb, ROUNDS, known, dist, SEEDS, {}, 1000, 14)
+    sf1 = g["sf1"]
+    assert sf1["state"] == "live" and sf1["a"] == "s1"
+    assert sf1["tot_a"] == 30.0 and sf1["tot_b"] == 41.5          # shown points, not the projection
+    assert sf1["proj_a"] == 120.0 + _dist("s1", 15)[0]
+    assert sf1["legs"][0]["a"] == ("live", 30.0) and sf1["legs"][1]["a"][0] == "proj"
+    assert g["sf2"]["state"] == "future" and g["sf1"]["winner"] is None
+
+
+def test_build_games_decided_round_one_fills_round_two_and_crowns_nobody_yet():
+    wb, lb = _brackets()
+    scores = {14: {f"s{i}": 100.0 for i in range(1, 9)}, 15: {f"s{i}": 100.0 for i in range(1, 9)}}
+    scores[15].update({"s4": 130.0, "s2": 140.0, "s8": 150.0, "s6": 120.0})
+    g = ph.build_games(wb, lb, ROUNDS, _known(scores), _dist, SEEDS, {}, 1000, 16)
+    assert g["sf1"]["state"] == "final" and g["sf1"]["winner"] == "s4" and g["sf1"]["p_a"] == 0.0
+    assert (g["final"]["a"], g["final"]["b"]) == ("s2", "s4")     # better seed first
+    assert (g["third"]["a"], g["third"]["b"]) == ("s1", "s3")
+    assert (g["fifth"]["a"], g["fifth"]["b"]) == ("s6", "s8")
+    assert (g["seventh"]["a"], g["seventh"]["b"]) == ("s5", "s7")
+    assert g["final"]["state"] == "future"
+
+
+def test_build_games_half_decided_round_one_narrows_the_candidates():
+    wb, lb = _brackets()
+    scores = {14: {"s1": 100.0, "s4": 90.0}, 15: {"s1": 100.0, "s4": 90.0}}
+    g = ph.build_games(wb, lb, ROUNDS, _known(scores), _dist, SEEDS, {}, 1000, 15)
+    assert g["final"]["cands_a"] == ["s1"] and g["final"]["cands_b"] == ["s2", "s3"]
+    assert g["third"]["cands_a"] == ["s2", "s3"] and g["third"]["cands_b"] == ["s4"]   # better seeds first
+
+
+def test_build_games_tie_goes_to_sleepers_result_then_the_better_seed():
+    wb, lb = _brackets()
+    tie = {14: {"s2": 100.0, "s3": 100.0}, 15: {"s2": 100.0, "s3": 100.0}}
+    g = ph.build_games(wb, lb, ROUNDS, _known(tie), _dist, SEEDS, {}, 1000, 16)
+    assert g["sf2"]["winner"] == "s2"
+    wb2 = [dict(m, w="s3") if m["m"] == 2 else m for m in wb]
+    g = ph.build_games(wb2, lb, ROUNDS, _known(tie), _dist, SEEDS, {}, 1000, 16)
+    assert g["sf2"]["winner"] == "s3"
+
+
+def test_build_games_whole_bracket_final():
+    wb, lb = _brackets()
+    pts = {o: 100.0 + 10 * (9 - n) for o, n in SEEDS.items()}   # better seeds always win
+    g = ph.build_games(wb, lb, ROUNDS, _known({w: pts for w in (14, 15, 16, 17)}), _dist, SEEDS, {}, 1000, 18)
+    assert all(x["state"] == "final" for x in g.values())
+    assert g["final"]["winner"] == "s1" and g["final"]["loser"] == "s2"
+    assert g["third"]["winner"] == "s3" and g["fifth"]["winner"] == "s5" and g["seventh"]["winner"] == "s7"
+
+
+def test_nfl_week_is_not_clamped_to_the_regular_season(monkeypatch):
+    monkeypatch.setattr(ph.sleeper, "get_nfl_state", lambda: {"season_type": "regular", "week": 16})
+    assert ph.nfl_week() == 16
+    monkeypatch.setattr(ph.sleeper, "get_nfl_state", lambda: {"season_type": "off", "week": 1})
+    assert ph.nfl_week() == 0

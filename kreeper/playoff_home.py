@@ -26,6 +26,26 @@ from typing import Dict, List, Optional, Tuple
 from . import gameday, playoffs, sleeper
 
 
+def nfl_week() -> int:
+    """Sleeper's NFL week, NOT clamped to the regular season the way
+    season.current_week() is (that one stays on the last regular-season week
+    all through the playoffs). 0 in the pre- and off-season."""
+    state = sleeper.get_nfl_state() or {}
+    if str(state.get("season_type") or "") in ("pre", "off"):
+        return 0
+    try:
+        return int(state.get("week") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def playoff_window(league_id: str) -> Tuple[int, int]:
+    """(last regular-season week, last playoff week)."""
+    s = playoffs._settings(league_id)
+    rounds = _round_weeks(s)
+    return s["last_regular"], rounds[-1][-1]
+
+
 def _round_weeks(s: dict) -> List[List[int]]:
     """[[weeks of round 1], [weeks of round 2], ...]."""
     out, wk = [], s["start"]
@@ -81,6 +101,85 @@ def _week_scores(league_id: str, season: int, weeks: List[int], cur: int,
     return out
 
 
+# round-1 games by bracket and order; round-2 games by Sleeper's placement p
+_P_KEYS = {("W", 1): "final", ("W", 3): "third", ("L", 1): "fifth", ("L", 3): "seventh"}
+
+
+def build_games(wb: List[dict], lb: List[dict], rounds: List[List[int]],
+                known: Dict[int, Dict[str, tuple]], dist, seed_of: Dict[str, int],
+                wins_by: Dict[tuple, int], n_sims: int, cur: int) -> Dict[str, dict]:
+    """Every bracket game, played or not: {key: game}. Keys: sf1 / sf2 and
+    c1 / c2 (round 1, by best seed), then final / third / fifth / seventh.
+    A game: {"key", "kind" W|L, "r", "p", "weeks", "a", "b" (None until
+    known; `a` is the better seed), "cands_a", "cands_b" (who can still fill
+    each side, best seed first), "state" future|live|final, "legs"
+    [{"week", "a": (kind, pts), "b": ...}] with kind final|live|proj, "tot_a",
+    "tot_b" (points so far), "proj_a", "proj_b" (projected totals), "p_a"
+    (win % for a), "winner", "loser"}. A game is final when every one of its
+    weeks is final for both teams; the winner is the higher total (a tie goes
+    to Sleeper's own result, then the better seed)."""
+    sd = lambda o: seed_of.get(o, 99)  # noqa: E731
+    out: Dict[str, dict] = {}
+    for offset, br, kind in ((0, wb or [], "W"), (4, lb or [], "L")):
+        res: Dict[int, dict] = {}
+        r1 = sorted((m for m in br if m.get("r") == 1),
+                    key=lambda m: min(sd(m.get("t1")), sd(m.get("t2"))))
+        r1_key = {m["m"]: f'{"sf" if kind == "W" else "c"}{i + 1}' for i, m in enumerate(r1)}
+        for m in sorted(br, key=lambda m: (m.get("r", 0), m.get("m", 0))):
+            wks = rounds[min(m.get("r", 1), len(rounds)) - 1]
+
+            def side(k):
+                """(owner or None, candidates)."""
+                if m.get(k):
+                    return m[k], [m[k]]
+                f = m.get(k + "_from") or {}
+                src = res.get(f.get("w") or f.get("l"))
+                if not src:
+                    return None, []
+                if src["state"] == "final":
+                    o = src["winner"] if "w" in f else src["loser"]
+                    return o, [o]
+                return None, sorted([o for o in (src["a"], src["b"]) if o] or src["cands_a"] + src["cands_b"], key=sd)
+            (a, ca), (b, cb) = side("t1"), side("t2")
+            if a and b and sd(b) < sd(a):
+                a, b, ca, cb = b, a, cb, ca
+            elif not (a and b) and ca and cb and min(map(sd, cb)) < min(map(sd, ca)):
+                a, b, ca, cb = b, a, cb, ca
+            key = r1_key.get(m["m"]) if m.get("r") == 1 else _P_KEYS.get((kind, m.get("p")), f'{kind}{m["m"]}')
+            g = {"key": key, "kind": kind, "r": m.get("r"), "p": m.get("p"), "m": m["m"], "weeks": wks,
+                 "a": a, "b": b, "cands_a": ca, "cands_b": cb, "state": "future", "legs": [],
+                 "tot_a": 0.0, "tot_b": 0.0, "proj_a": None, "proj_b": None, "p_a": None,
+                 "winner": None, "loser": None}
+            if a and b:
+                legs = []
+                for w in wks:
+                    ka, kb = known.get(w, {}).get(a), known.get(w, {}).get(b)
+                    legs.append({"week": w,
+                                 "a": (ka[0], ka[3]) if ka else ("proj", dist(a, w)[0]),
+                                 "b": (kb[0], kb[3]) if kb else ("proj", dist(b, w)[0])})
+                final = all(l["a"][0] == "final" and l["b"][0] == "final" for l in legs)
+                started = any(l["a"][0] != "proj" or l["b"][0] != "proj" for l in legs)
+                g["legs"] = legs
+                g["tot_a"] = sum(l["a"][1] for l in legs if l["a"][0] != "proj")
+                g["tot_b"] = sum(l["b"][1] for l in legs if l["b"][0] != "proj")
+                g["proj_a"] = sum(dist(a, w)[0] for w in wks)
+                g["proj_b"] = sum(dist(b, w)[0] for w in wks)
+                g["state"] = "final" if final else "live" if started else "future"
+                if final:
+                    if g["tot_a"] != g["tot_b"]:
+                        win = a if g["tot_a"] > g["tot_b"] else b
+                    else:
+                        win = m.get("w") if m.get("w") in (a, b) else a
+                    g["winner"], g["loser"] = win, (b if win == a else a)
+                    g["p_a"] = 100.0 if win == a else 0.0
+                else:
+                    g["p_a"] = 100 * wins_by.get((offset, m["m"], a), 0) / max(1, n_sims)
+            res[m["m"]] = g
+            if key:
+                out[key] = g
+    return out
+
+
 def bracket_state(league_id: str, season: int, cur: int, standings: List[str],
                   n_sims: int = 20000, seed: int = 7) -> Optional[dict]:
     """None before the last regular-season week. Otherwise
@@ -102,7 +201,7 @@ def bracket_state(league_id: str, season: int, cur: int, standings: List[str],
         out = []
         for m in br:
             m = dict(m)
-            for k in ("t1", "t2"):
+            for k in ("t1", "t2", "w", "l"):
                 if m.get(k):
                     m[k] = r2o.get(int(m[k]))
             out.append(m)
@@ -133,7 +232,7 @@ def bracket_state(league_id: str, season: int, cur: int, standings: List[str],
     teams = {o for br in (wb, lb) for m in br for o in (m.get("t1"), m.get("t2")) if o}
     rng = random.Random(seed)
     place = {o: [0] * 9 for o in teams}
-    r1_wins: Dict[tuple, int] = {}
+    wins_by: Dict[tuple, int] = {}
     for _ in range(n_sims):
         pts = {o: {wk: (lambda d: rng.gauss(d[0], d[1]) if d[1] else d[0])(dist(o, wk)) for wk in all_weeks}
                for o in teams}
@@ -156,8 +255,7 @@ def bracket_state(league_id: str, season: int, cur: int, standings: List[str],
                 sa, sb = sum(pts[a][w] for w in wks), sum(pts[b][w] for w in wks)
                 win, lose = (a, b) if sa >= sb else (b, a)
                 res[m["m"]] = (win, lose)
-                if m.get("r") == 1:
-                    r1_wins[(offset, m["m"], win)] = r1_wins.get((offset, m["m"], win), 0) + 1
+                wins_by[(offset, m["m"], win)] = wins_by.get((offset, m["m"], win), 0) + 1
                 if m.get("p"):
                     place[win][offset + m["p"]] += 1
                     place[lose][offset + m["p"] + 1] += 1
@@ -182,12 +280,28 @@ def bracket_state(league_id: str, season: int, cur: int, standings: List[str],
             tot_a = sum(dist(a, w)[0] for w in wks)
             tot_b = sum(dist(b, w)[0] for w in wks)
             if rnd == 0:
-                pa = 100 * r1_wins.get((offset, m["m"], a), 0) / n_sims
+                pa = 100 * wins_by.get((offset, m["m"], a), 0) / n_sims
             else:
                 pa = 100 * place[a][offset + m["p"]] / n_sims if m.get("p") else 50.0
             matches.append({"kind": kind, "p": m.get("p"), "a": a, "b": b, "legs": legs,
                             "proj_a": tot_a, "proj_b": tot_b, "p_a": pa})
-    return {"rounds": rounds, "round": rnd, "matches": matches,
+    seed_of = {o: i + 1 for i, o in enumerate(standings)}
+    games = build_games(wb, lb, rounds, known, dist, seed_of, wins_by, n_sims, cur)
+    honors = {"champion": None, "runner_up": None, "third": None, "fifth": None}
+    for g in games.values():
+        if g["state"] != "final":
+            continue
+        if g["key"] == "final":
+            honors["champion"], honors["runner_up"] = g["winner"], g["loser"]
+        elif g["key"] == "third":
+            honors["third"] = g["winner"]
+        elif g["key"] == "fifth":
+            honors["fifth"] = g["winner"]
+    placed = [g for g in games.values() if g.get("p")]
+    status = ("projected" if not regular_done
+              else "complete" if placed and all(g["state"] == "final" for g in placed) else "live")
+    return {"rounds": rounds, "round": rnd, "matches": matches, "games": games, "honors": honors,
+            "status": status, "seed_of": seed_of,
             "place": {o: {p: 100 * place[o][p] / n_sims for p in range(1, 9)} for o in teams},
             "winners": sorted({o for m in wb for o in (m.get("t1"), m.get("t2")) if o}),
             "losers": sorted({o for m in lb for o in (m.get("t1"), m.get("t2")) if o}),

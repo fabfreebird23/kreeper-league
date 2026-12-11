@@ -2482,62 +2482,173 @@ def _render_grid_hero() -> None:
 
 
 # ------------------------------------------------------------- playoff Home
-# From the last regular-season week until the final, Home leads with both
-# brackets: the Grid (kreeper/static/grid_playoffs.html), the round's
-# matchups leg by leg, what every finish pays, and the consolation race for
-# the FAAB pot. The numbers come from kreeper/playoff_home.py.
+# From the last regular-season week through the final, Home leads with both
+# brackets: the 3D Bracket Grid (kreeper/static/grid_playoffs.html), your
+# game as a face-off, the round's games leg by leg and what's still to come,
+# what every finish is worth (the entry pot, the FAAB pot, the locked draft
+# lottery), and the honors. The numbers come from kreeper/playoff_home.py.
+# Preview any time with ?playoffs=1 (and ?po_week=N to pretend it's week N);
+# ?playoffs=0 turns it off.
 _PO_CSS = """<style>
-.pomc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px;margin:12px 0 6px}
-.pom{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px;border-top:3px solid #5ad1ff}
-.pom.L{border-top-color:#ff5a8a}
-.pom-h{display:flex;font:600 10px var(--font-body);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-.pom-h em{margin-left:auto;font-style:normal;color:var(--dim)}
-.pom-r{display:grid;grid-template-columns:34px minmax(0,1fr) auto 64px 44px;gap:8px;align-items:center;font-size:14px;color:var(--ink)}
-.pom-r i.mf{width:30px;height:30px}
-.pom-r.me b{color:var(--gold)}
-.pom-r b small{color:var(--dim);font-weight:500;margin-left:4px}
-.pom-r .lg{display:flex;gap:4px} .pom-r .lg u{text-decoration:none;font-size:10.5px;color:var(--dim);padding:2px 6px;border-radius:4px;background:var(--panel2);white-space:nowrap}
-.pom-r .lg u.final{color:var(--ink)} .pom-r .lg u.live{color:#5ad1ff;box-shadow:inset 0 0 0 1px rgba(90,209,255,.45)}
-.pom-r strong{font:600 18px var(--font-display);text-align:right;font-variant-numeric:tabular-nums}
-.pom-r>em{font-style:normal;font-weight:700;font-size:13px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
-.pom-bar{height:4px;border-radius:2px;background:rgba(90,209,255,.18);overflow:hidden}.pom.L .pom-bar{background:rgba(255,90,138,.22)}
-.pom-bar i{display:block;height:100%;background:#5ad1ff}.pom.L .pom-bar i{background:#ff5a8a}
-.pom-f{font-size:12px;color:var(--muted)}
-.pold{display:grid;gap:6px}
-.polr{display:grid;grid-template-columns:150px 260px 1fr;gap:14px;align-items:center;padding:11px 14px;border-radius:10px;background:var(--panel);border:1px solid var(--line)}
-.polr.p1{background:linear-gradient(90deg,rgba(212,177,94,.18),var(--panel) 55%);border-color:rgba(212,177,94,.45)}
-.polr.p5{background:linear-gradient(90deg,rgba(127,216,180,.12),var(--panel) 55%)}
-.polr.p4{margin-bottom:10px}
-.polr .lp b{display:block;font:600 18px var(--font-display);text-transform:uppercase;color:var(--ink)}
-.polr small{display:block;font-size:11.5px;color:var(--dim)}
-.polr .lc b{font:700 20px var(--font-display);color:var(--gold);font-variant-numeric:tabular-nums}
-.polr.none .lc b{color:var(--dim)} .polr.p5 .lc b{color:var(--teal)}
-.polr .lw{display:flex;flex-wrap:wrap;gap:6px}
-.polr .who{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:3px 9px 3px 3px;border-radius:999px;background:var(--panel2);color:var(--ink)}
-.polr .who i.mf{width:22px;height:22px} .polr .who em{font-style:normal;color:var(--muted)}
-.polr .who.me{box-shadow:inset 0 0 0 1px var(--gold)}
-.potc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:14px}
-.pot{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.pot-h{display:flex;padding:10px 14px;background:linear-gradient(90deg,rgba(255,90,138,.25),transparent);font:600 11px var(--font-body);letter-spacing:.12em;text-transform:uppercase;color:#ffc2d2}
-.pot-h em{margin-left:auto;font-style:normal;color:var(--ink);letter-spacing:.04em;text-transform:none;font-size:13px}
-.pot-g{display:grid;grid-template-columns:1fr 1fr}
-.pot-s{padding:14px;display:grid;gap:8px;align-content:start}.pot-s+.pot-s{border-left:1px solid var(--line)}
-.pot-w{display:flex;gap:10px;align-items:center}.pot-w i.mf{width:44px;height:44px}
-.pot-w b{font:600 19px var(--font-display);text-transform:uppercase;color:var(--ink)}.pot-w small{display:block;font-size:12px;color:var(--muted)}
-.pot-p{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:8px;background:var(--panel2);color:var(--ink)}
-.pot-p span{font:700 11px var(--font-display);letter-spacing:.1em;padding:2px 7px;border-radius:4px;flex:none;margin-top:2px}
-.pot-p.win span{background:rgba(127,216,180,.18);color:var(--teal)}.pot-p.lose span{background:rgba(255,90,138,.18);color:#ff5a8a}
-.pot-p b{font-size:13.5px}.pot-p small{display:block;font-size:12px;color:var(--muted)}
-.pot-o{font-size:12px;color:var(--muted)}.pot-o b{color:var(--ink)}
-.pot-meal{font:600 12px var(--font-body);padding:6px 10px;border-radius:8px;background:rgba(255,90,138,.14);color:#ffb3c7;box-shadow:inset 0 0 0 1px rgba(255,90,138,.4)}
-@media (max-width:820px){.polr{grid-template-columns:1fr 1fr}.polr .lw{grid-column:1/-1}.pot-g{grid-template-columns:1fr}.pot-s+.pot-s{border-left:0;border-top:1px solid var(--line)}
- .pom-r{grid-template-columns:30px minmax(0,1fr) 56px 40px}.pom-r .lg{display:none}}
+.kpo{--cy:#5ad1ff;--pk:#ff5a8a}
+.kpo i.pof{display:inline-block;width:34px;height:34px;border-radius:50%;flex:none;background:var(--panel2) center/cover no-repeat;
+ box-shadow:0 0 0 2px var(--royal-hi);font-style:normal}
+.kpo i.pof.me{box-shadow:0 0 0 2px var(--gold)}
+.kpo .pmy{margin:14px 0 6px;border-radius:16px;overflow:hidden;background:linear-gradient(180deg,#101828,#0d0f16);border:1px solid rgba(42,91,176,.5);box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.kpo .pmy-h{padding:10px 16px;font:600 12px var(--font-body);letter-spacing:.12em;text-transform:uppercase;color:#cfd9ea;
+ background:linear-gradient(90deg,rgba(212,177,94,.25),rgba(31,78,156,.25) 60%,transparent)}
+.kpo .pmy-h u{text-decoration:none;white-space:nowrap}
+.kpo .pmy-g{display:grid;grid-template-columns:minmax(0,1fr) 180px minmax(0,1fr);align-items:center;padding:18px 14px 12px}
+.kpo .pmy-s{text-align:center;min-width:0}
+.kpo .pmy-ph{width:150px;height:150px;margin:0 auto;border-radius:14px;overflow:hidden;background:#0a0d16 center/cover no-repeat;
+ box-shadow:0 0 0 3px var(--royal-hi),0 0 26px rgba(42,91,176,.55)}
+.kpo .pmy-s.me .pmy-ph{box-shadow:0 0 0 3px var(--gold),0 0 28px rgba(212,177,94,.45)}
+.kpo .pmy-n{margin-top:12px;font:600 26px/1.1 var(--font-display);letter-spacing:.05em;color:#fff}
+.kpo .pmy-n i{font-style:normal;color:#7fa6e6;margin-right:8px}
+.kpo .pmy-s.me .pmy-n{color:var(--gold)}.kpo .pmy-s.me .pmy-n i{color:#b8994c}
+.kpo .pmy-s small{display:block;font:500 12px var(--font-body);color:#aab3c4;overflow-wrap:anywhere}
+.kpo .pmy-t{font:600 50px/1.05 var(--font-display);margin-top:6px;color:#fff}
+.kpo .pmy-s.me .pmy-t{color:var(--gold)}
+.kpo .pmy-s small.legs{color:#dfe6f2;font-size:12.5px}
+.kpo .pmy-m{text-align:center;display:grid;gap:3px}
+.kpo .pmy-m b{font:600 44px/1 var(--font-display);color:var(--gold)}
+.kpo .pmy-m em,.kpo .pmy-m small{font:500 12px var(--font-body);font-style:normal;color:#cfd9ea}
+.kpo .pmy-m small{color:#93a3bd}
+.kpo .lv{font-style:normal;color:#ff8fa3;font-weight:700;letter-spacing:.08em}
+.kpo .pmy-f{padding:10px 16px 14px;display:grid;gap:6px;background:rgba(0,0,0,.25)}
+.kpo .pos-st{font:500 13px/1.45 var(--font-body);color:var(--ink)}
+.kpo .pos-st b{color:var(--gold)}
+.kpo .pos-st u{display:inline-block;text-decoration:none;font:700 10.5px var(--font-body);letter-spacing:.1em;padding:1px 7px;border-radius:4px;margin-right:8px}
+.kpo .pos-st u.w{background:rgba(127,216,180,.16);color:var(--teal)}.kpo .pos-st u.l{background:rgba(255,143,163,.15);color:#ff8fa3}
+.kpo .pocs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,470px),1fr));gap:12px;margin:4px 0 8px}
+.kpo .pocs.sm{grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
+.kpo .pocs-h{font:600 11px var(--font-body);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:18px 0 6px}
+.kpo .poc{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--cy);border-radius:14px;padding:10px 14px 12px;display:grid;gap:4px;align-content:start}
+.kpo .poc.cons{border-top-color:var(--pk)}
+.kpo .poc.mine{box-shadow:0 0 0 2px var(--gold);border-top-color:var(--gold)}
+.kpo .poh{display:flex;align-items:baseline;gap:6px 10px;flex-wrap:wrap}
+.kpo .poh b{font:600 15px var(--font-display);letter-spacing:.04em;text-transform:uppercase;color:#9fdcff}
+.kpo .poc.cons .poh b{color:#ff9ab8}.kpo .poc.mine .poh b{color:var(--gold)}
+.kpo .poh em{font:500 12px var(--font-body);font-style:normal;color:var(--muted)}
+.kpo .poh u{text-decoration:none;font:700 10px var(--font-body);letter-spacing:.12em;padding:2px 7px;border-radius:4px;background:var(--panel2);color:var(--muted)}
+.kpo .poh u.live{background:rgba(255,143,163,.14);color:#ff8fa3}.kpo .poh u.final{color:var(--ink)}
+.kpo .por{display:grid;grid-template-columns:34px minmax(0,1fr) auto 64px 40px;gap:4px 10px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.kpo .por.th{padding:2px 0 0;border-top:0;font:600 10px var(--font-body);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.kpo .por.th>*{font:inherit;color:inherit;text-align:right}
+.kpo .por.th .plg s{min-width:50px;text-align:right;text-decoration:none;font:inherit;color:inherit}
+.kpo .por .pn{min-width:0;line-height:1.25}
+.kpo .por .pn b{display:block;font:600 14px var(--font-body);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kpo .por .pn b i{font-style:normal;color:#7fa6e6;margin-right:6px}
+.kpo .por.me .pn b{color:var(--gold)}
+.kpo .por.lost{opacity:.55}
+.kpo .por .pn small{display:block;font:500 12px var(--font-body);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kpo .plg{display:flex;gap:6px}
+.kpo .plg s{text-decoration:none;min-width:50px;text-align:right;font:600 13px var(--font-body);color:var(--ink)}
+.kpo .plg s.live{color:#ff8fa3}.kpo .plg s.proj{color:var(--muted)}
+.kpo .plg s small{display:block;font:500 10.5px var(--font-body);color:var(--muted)}
+.kpo .ptot{text-align:right;line-height:1.1}.kpo .ptot strong{font:600 22px var(--font-display);color:var(--ink)}
+.kpo .por.me .ptot strong{color:var(--gold)}
+.kpo .ptot small{display:block;font:500 11px var(--font-body);color:var(--muted)}
+.kpo .por>em{font:600 12.5px var(--font-body);font-style:normal;color:#9fdcff;text-align:right}
+.kpo .poc.cons .por>em{color:#ff9ab8}
+.kpo .por.th>em,.kpo .poc.cons .por.th>em{color:var(--dim)}
+.kpo .pstk{display:grid;gap:3px;padding-top:6px;border-top:1px solid var(--line);margin-top:2px}
+.kpo .pstk .pos-st{font-size:12.5px}
+.kpo .poc.sm .pstk{border-top:0;padding-top:2px}
+.kpo .popend{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 0 2px}
+.kpo .pog{display:flex;align-items:center}.kpo .pog i.pof{width:32px;height:32px;margin-right:-9px}
+.kpo .poc.cons .pog i.pof:not(.me){box-shadow:0 0 0 2px #b0476a}
+.kpo .pog em{font-style:normal;margin-left:16px;font:600 13px var(--font-body);color:var(--ink);line-height:1.2}
+.kpo .pog em small{display:block;font:500 11px var(--font-body);color:var(--muted)}
+.kpo .pvs{font:600 12px var(--font-display);font-style:normal;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+.kpo .pnote{font:500 12px var(--font-body);color:var(--muted)}
+.kpo .pold{display:grid;gap:6px;margin:4px 0 10px}
+.kpo .pol{display:grid;grid-template-columns:210px 190px minmax(0,1fr);gap:12px;align-items:center;background:var(--panel);
+ border:1px solid var(--line);border-left:3px solid var(--royal-hi);border-radius:12px;padding:8px 14px}
+.kpo .pol.gold{border-left-color:var(--gold)}.kpo .pol.pk{border-left-color:var(--pk)}.kpo .pol.z{border-left-color:var(--panel2)}
+.kpo .pol .lp b{display:block;font:600 16px var(--font-display);text-transform:uppercase;color:var(--ink);letter-spacing:.03em}
+.kpo .pol .lp b i{font-style:normal;color:var(--dim);margin-right:8px}
+.kpo .pol.gold .lp b{color:var(--gold)}.kpo .pol.pk .lp b{color:#ff9ab8}
+.kpo .pol small{display:block;font:500 12px var(--font-body);color:var(--muted)}
+.kpo .pol .lc b{font:600 18px var(--font-display);color:var(--ink)}
+.kpo .pol.z .lc b{color:var(--dim)}
+.kpo .pol .lw{display:flex;flex-wrap:wrap;gap:6px}
+.kpo .who{flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;padding:2px 9px 2px 2px;border-radius:99px;background:var(--panel2);
+ font:600 12.5px var(--font-body);font-style:normal;color:var(--ink)}
+.kpo .who i.pof{width:24px;height:24px;box-shadow:none}.kpo .who em{font-style:normal;color:#9fdcff}
+.kpo .who.me{background:rgba(212,177,94,.2)}.kpo .who.me em{color:var(--gold)}
+.kpo .sub-h{font:600 15px var(--font-display);letter-spacing:.06em;text-transform:uppercase;margin:18px 0 8px;color:var(--ink)}
+.kpo .sub-h u{text-decoration:none;font:600 10.5px var(--font-body);letter-spacing:.12em;padding:2px 7px;border-radius:4px;background:var(--panel2);color:var(--muted);vertical-align:2px}
+.kpo .potab{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.kpo .ptr{display:grid;grid-template-columns:52px minmax(0,1.4fr) 150px minmax(0,1fr) 70px;gap:4px 12px;align-items:center;
+ padding:7px 14px;border-top:1px solid var(--line);font:500 13px var(--font-body);color:var(--ink)}
+.kpo .ptr.th{border-top:0;font:600 10.5px var(--font-body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);background:var(--panel2)}
+.kpo .ptr.th b{font:inherit;color:inherit}.kpo .ptr.th b:last-child{text-align:right}
+.kpo .ptr.me{background:rgba(212,177,94,.1)}
+.kpo .ptr b.sd{font:600 17px var(--font-display);color:#7fa6e6}
+.kpo .ptr .nm{display:flex;align-items:center;gap:9px;min-width:0;white-space:nowrap}.kpo .ptr .nm i.pof{width:30px;height:30px;box-shadow:none}
+.kpo .ptr .nm b{font-weight:600;overflow:hidden;text-overflow:ellipsis}.kpo .ptr .nm small{color:var(--muted)}
+.kpo .ptr.me .nm b{color:var(--gold)}
+.kpo .ptr .st{font:700 10px var(--font-body);font-style:normal;letter-spacing:.08em;text-transform:uppercase;padding:2px 7px;border-radius:4px;white-space:nowrap;background:var(--panel2);color:var(--muted)}
+.kpo .ptr .st.title{background:rgba(90,209,255,.13);color:#9fdcff}.kpo .ptr .st.cons{background:rgba(255,90,138,.13);color:#ff9ab8}
+.kpo .bl{display:flex;align-items:center;gap:10px}.kpo .bl b{font:600 17px var(--font-display);min-width:22px}
+.kpo .bar{flex:1;height:6px;border-radius:3px;background:var(--panel2);overflow:hidden}.kpo .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--royal),var(--royal-hi))}
+.kpo .ptr.me .bar i{background:linear-gradient(90deg,#8a7238,var(--gold))}
+.kpo .pk1{text-align:right;font:600 15px var(--font-display)}
+.kpo .pfoot{font:500 12.5px/1.6 var(--font-body);color:var(--muted);margin:8px 2px 0}
+.kpo .pfoot.notes{margin-top:22px;padding-top:12px;border-top:1px solid var(--line)}
+.kpo .pohs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin:4px 0 8px}
+.kpo .poh-t{display:flex;gap:11px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+.kpo .poh-t.gold{background:linear-gradient(180deg,rgba(212,177,94,.14),var(--panel));border-color:rgba(212,177,94,.4)}
+.kpo .poh-t.c{border-color:rgba(90,209,255,.35)}.kpo .poh-t.pk{border-color:rgba(255,90,138,.35)}
+.kpo .poh-t i.pof{width:48px;height:48px}
+.kpo .poh-t.gold i.pof{box-shadow:0 0 0 2px var(--gold)}.kpo .poh-t.c i.pof{box-shadow:0 0 0 2px var(--cy)}
+.kpo .poh-t .q{width:48px;height:48px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;border:2px dashed var(--dim);color:var(--dim);font:600 20px var(--font-display)}
+.kpo .poh-t small{display:block;font:600 10px var(--font-body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.kpo .poh-t.gold small{color:var(--gold)}.kpo .poh-t.c small{color:#9fdcff}.kpo .poh-t.pk small{color:#ff9ab8}
+.kpo .poh-t b{display:block;font:600 18px/1.2 var(--font-display);color:var(--ink)}
+.kpo .poh-t em{display:block;font:500 12px var(--font-body);font-style:normal;color:var(--muted)}
+.kpo .poh-t.tbd b{color:var(--muted)}
+@media (max-width:760px){
+ .kpo .pmy-g{grid-template-columns:minmax(0,1fr) 84px minmax(0,1fr);padding:14px 6px 10px}
+ .kpo .pmy-ph{width:96px;height:96px;border-radius:12px}
+ .kpo .pmy-n{font-size:19px}.kpo .pmy-n .yt{display:none}.kpo .pmy-t{font-size:32px}.kpo .pmy-m b{font-size:28px}
+ .kpo .pmy-s small,.kpo .pmy-m em,.kpo .pmy-m small{font-size:11px}
+ .kpo .por{grid-template-columns:30px minmax(0,1fr) 58px 36px}.kpo .por .plg{display:none}.kpo .por i.pof{width:30px;height:30px}
+ .kpo .pol{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:8px 12px}.kpo .pol .lw{grid-column:1/-1}
+ .kpo .ptr{grid-template-columns:26px minmax(0,1fr) 44px 48px;padding:7px 10px;gap:4px 8px}
+ .kpo .ptr>div:nth-child(3){grid-column:2/-1;grid-row:2}
+ .kpo .ptr .bl .bar{display:none}
+ .kpo .ptr.th b:nth-child(3){display:none}
+ .kpo .who{font-size:12px}
+}
 </style>"""
+
+
+def _po_week():
+    """The NFL week the playoff Home shows, or None for the regular Home:
+    the last regular-season week through the week after the final. Never
+    raises."""
+    try:
+        q = st.query_params
+        if q.get("playoffs") == "0":
+            return None
+        if q.get("po_week"):
+            return int(q.get("po_week"))
+        lo, hi = playoff_home.playoff_window(LEAGUE["sleeper_league_id"])
+        cur = playoff_home.nfl_week()
+        if lo <= cur <= hi + 1:
+            return cur
+        if q.get("playoffs") == "1":
+            return lo + 1
+    except Exception:  # noqa: BLE001
+        return None
+    return None
 
 
 @st.cache_data(ttl=180, show_spinner=False)
 def get_playoff_home(cur: int) -> dict | None:
-    """Both brackets simulated from today (cached three minutes)."""
+    """Both brackets simulated from week `cur` (cached three minutes)."""
     order = [r["owner"] for r in get_standings()]
     return playoff_home.bracket_state(LEAGUE["sleeper_league_id"], SEASON, cur, order, n_sims=12000)
 
@@ -2546,176 +2657,520 @@ def _po_money() -> dict:
     lid = LEAGUE["sleeper_league_id"]
     fee = config.entry_fee()
     n = len(MANAGERS)
-    spent = {o: b["spent"] for o, b in faab.team_budgets(lid).items()}
-    return {"champ": fee * n - 2 * fee, "second": 2 * fee, "fee": fee,
-            "pot": faab.projected_pot(lid)["pot"], "spent": spent}
-
-
-def _po_pct(x: float) -> str:
-    return f"{x:.0f}%" if x >= 1 or x == 0 else "<1%"
+    spent = {o: int(b["spent"]) for o, b in faab.team_budgets(lid).items()}
+    return {"purse": fee * n, "champ": fee * n - 2 * fee, "second": 2 * fee, "fee": fee,
+            "pot": int(faab.projected_pot(lid)["pot"]), "spent": spent}
 
 
 def _po_champ():
-    """(holo data URI, label, sub, out) for last season's champion, or Nones."""
+    """(last season's champion owner id, that season) or (None, None)."""
     try:
         seasons, _agg = build_record_book()
         last = seasons[0] if seasons else None
         oid = NAME_TO_ID.get(last["champ"] or "") if last else None
-        holo = _mgr_photo(str(oid), "holo") if oid else None
-        return holo, oid, last["season"] if last else None
+        return oid, (last["season"] if last else None)
     except Exception:  # noqa: BLE001
-        return None, None, None
+        return None, None
 
 
-def _playoff_grid_html(me, state: dict, tpl_stamp: float = 0.0) -> str:
-    from pathlib import Path
+def _po_d(v: float) -> str:
+    """Dollars for markdown: &#36; so Streamlit never reads $...$ as maths."""
+    return f"&#36;{v:,.0f}"
+
+
+def _po_pct(p) -> str:
+    if p is None:
+        return "&ndash;"
+    return "&lt;1" if 0 < p < 1 else "&gt;99" if 99 < p < 100 else f"{p:.0f}"
+
+
+def _po_wks(weeks) -> str:
+    return f"wk {weeks[0]}" if len(weeks) == 1 else f"wks {weeks[0]}&ndash;{weeks[-1]}"
+
+
+_PO_LABEL = {"sf1": "Semifinal", "sf2": "Semifinal", "c1": "Consolation round 1", "c2": "Consolation round 1",
+             "final": "The final", "third": "3rd-place game", "fifth": "5th-place game", "seventh": "7th-place game"}
+_PO_FROM = {"final": ("winner", "sf"), "third": ("loser", "sf"), "fifth": ("winner", "c"), "seventh": ("loser", "c")}
+
+
+def _po_ctx(state: dict, me) -> dict:
+    """Everything the playoff Home's pieces share."""
     money = _po_money()
+    games = state["games"]
+    seed_of = state["seed_of"]
     place = state["place"]
-    w_order, l_order = [], []
-    # tower order follows the bracket: match 1's two teams, then match 2's
-    rnd1 = state["round"] == 0
-    for m in state["matches"]:
-        (w_order if m["kind"] == "W" else l_order).extend([m["a"], m["b"]])
-    if not rnd1 or len(w_order) < 4:
-        w_order = sorted(state["winners"], key=lambda o: -place[o][1])
-        l_order = sorted(state["losers"], key=lambda o: -place[o][5])
-    towers = ([{"n": _first(o), "side": "W", "pct": round(place[o][1], 1), "img": _mgr_photo(str(o)) or "",
-                "me": o == me} for o in w_order[:4]]
-              + [{"n": _first(o), "side": "L", "pct": round(place[o][5], 1), "img": _mgr_photo(str(o)) or "",
-                  "me": o == me} for o in l_order[:4]])
-    holo, oid, yr = _po_champ()
-    out = bool(oid) and oid not in state["winners"]
-    rounds = state["rounds"]
-    wk = rounds[state["round"]]
-    rname = ("Semifinals" if state["round"] == 0 else "The final") if len(rounds) > 1 else "The final"
-    sub = (("projected seeds · " if state["projected_seeds"] else "")
-           + f"{rname.lower()} · weeks {' + '.join(str(w) for w in wk)}")
-    lsub = (f"1 v 4 · 2 v 3 · the final weeks {' + '.join(str(w) for w in rounds[-1])}" if len(rounds) > 1 else "")
-    tpl = (Path(__file__).parent / "kreeper" / "static" / "grid_playoffs.html").read_text()
-    rep = {"__TOWERS__": json.dumps(towers), "__CHAMP__": json.dumps(holo or ""),
-           "__CHAMP_LABEL__": json.dumps(f"{yr} CHAMP · {_first(oid).upper()}" if oid else ""),
-           "__CHAMP_SUB__": json.dumps("OUT OF THE PLAYOFFS" if out else "DEFENDING CHAMP"),
-           "__CHAMP_OUT__": "true" if out else "false",
-           "__PRIZE__": json.dumps(f"${money['champ']:,.0f}"), "__POTN__": f"{money['pot']:,}",
-           "__POT__": str(int(money["pot"])), "__SUB__": sub, "__LSUB__": lsub}
-    for k, v in rep.items():
-        tpl = tpl.replace(k, v)
-    return tpl
+    # who can still finish 3rd decides what's left of the FAAB pot for 5th
+    third = state["honors"].get("third")
+    can3 = [third] if third else [o for o in state["winners"] if place.get(o, {}).get(3, 0) > 0] or state["winners"]
+    refunds = [money["spent"].get(o, 0) for o in can3] or [0]
+    rest = (max(0, money["pot"] - max(refunds)), max(0, money["pot"] - min(refunds)))
+    return {"state": state, "me": me, "money": money, "games": games, "seed_of": seed_of, "place": place,
+            "rest": rest, "r2": state["rounds"][-1], "r1": state["rounds"][0]}
 
 
-def _po_match_cards(state: dict, me, money: dict) -> str:
-    out = []
-    seeds = {o: i + 1 for i, o in enumerate(r["owner"] for r in get_standings())}
-    for m in state["matches"]:
-        a, b, kind = m["a"], m["b"], m["kind"]
-        if state["round"] == 0:
-            lab = "Semifinal" if kind == "W" else "Consolation · round 1"
-            stake = (f"Winner plays for ${money['champ']:,.0f} · loser plays for 3rd (own FAAB back)" if kind == "W"
-                     else "Winner plays for 5th and the FAAB pot · loser is done")
-        elif kind == "W":
-            lab = "The final" if m["p"] == 1 else "3rd-place game"
-            stake = (f"Winner takes ${money['champ']:,.0f} · runner-up ${money['second']:,.0f}" if m["p"] == 1 else
-                     f"Winner gets their own FAAB back: {_first(a)} ${money['spent'].get(a, 0)} · "
-                     f"{_first(b)} ${money['spent'].get(b, 0)}")
-        else:
-            lab = "5th place · the FAAB pot" if m["p"] == 1 else "7th place"
-            stake = "Winner takes the rest of the FAAB pot after 3rd's refund" if m["p"] == 1 else "Pride"
-        wks = " + ".join(str(l["week"]) for l in m["legs"])
-
-        def row(o, side, pct):
-            legs = "".join(
-                f'<u class="{l[side][0]}">wk{l["week"]} '
-                + (f'{l[side][1]:.1f}' if l[side][0] != "proj" else "&mdash;") + "</u>" for l in m["legs"])
-            tot = m["proj_" + side]
-            return (f'<div class="pom-r{" me" if o == me else ""}">{_mgr_face(o)}'
-                    f'<b>{_first(o)}<small>({seeds.get(o, "")})</small></b><span class="lg">{legs}</span>'
-                    f'<strong>{tot:.0f}</strong><em>{_po_pct(pct)}</em></div>')
-        out.append(f'<div class="pom {kind}"><div class="pom-h"><span>{lab}</span><em>weeks {wks} · proj total</em></div>'
-                   f'{row(a, "a", m["p_a"])}{row(b, "b", 100 - m["p_a"])}'
-                   f'<div class="pom-bar"><i style="width:{m["p_a"]:.0f}%"></i></div><div class="pom-f">{stake}</div></div>')
-    return '<div class="pomc">' + "".join(out) + "</div>"
+def _po_rest(cx) -> str:
+    lo, hi = cx["rest"]
+    return _po_d(lo) if lo == hi else f"{_po_d(lo)}&ndash;{_po_d(hi)}"
 
 
-def _po_ladder(state: dict, me, money: dict) -> str:
-    place = state["place"]
-    w_spent = [money["spent"].get(o, 0) for o in state["winners"]]
-    lo, hi = (min(w_spent), max(w_spent)) if w_spent else (0, 0)
-    pot = money["pot"]
-    cash = {1: (f"${money['champ']:,.0f}", "the entry pot, minus 2nd"),
-            2: (f"${money['second']:,.0f}", f"doubles the ${money['fee']:,.0f} buy-in"),
-            3: (f"${lo}–{hi}" if lo != hi else f"${lo}", "their own FAAB back"),
-            4: ("—", ""),
-            5: (f"${max(0, pot - hi)}–{max(0, pot - lo)}" if lo != hi else f"${max(0, pot - lo)}",
-                f"the rest of the ${pot} FAAB pot"),
-            6: ("—", ""), 7: ("—", ""), 8: ("—", "")}
-    label = {1: "Champion", 2: "Runner-up", 3: "3rd", 4: "4th", 5: "5th", 6: "6th", 7: "7th", 8: "8th"}
-    rows = []
-    for p in range(1, 9):
-        who = sorted(((o, v[p]) for o, v in place.items() if v[p] >= 1), key=lambda x: -x[1])
-        chips = "".join(f'<span class="who{" me" if o == me else ""}">{_mgr_face(o)}{_first(o)} <em>{v:.0f}%</em></span>'
-                        for o, v in who) or '<span class="who"><em>decided</em></span>'
-        c, sub = cash[p]
-        rows.append(f'<div class="polr p{p}{" none" if c == "—" else ""}"><div class="lp"><b>{label[p]}</b>'
-                    f'<small>{"title bracket" if p <= 4 else "consolation"}</small></div>'
-                    f'<div class="lc"><b>{c}</b><small>{sub}</small></div><div class="lw">{chips}</div></div>')
-    return '<div class="pold">' + "".join(rows) + "</div>"
+def _po_name(o, me) -> str:
+    return "you" if o == me else _first(o)
 
 
-def _po_consolation(state: dict, money: dict) -> str:
-    if state["round"] != 0:
-        return ""
-    w_spent = [money["spent"].get(o, 0) for o in state["winners"]]
-    lo, hi = (min(w_spent), max(w_spent)) if w_spent else (0, 0)
-    pot = money["pot"]
-    take = f"${max(0, pot - hi)}–{max(0, pot - lo)}" if lo != hi else f"${max(0, pot - lo)}"
-    last = get_standings()[-1]["owner"] if get_standings() else None
-    cards = []
-    for m in state["matches"]:
-        if m["kind"] != "L":
+def _po_from_txt(key: str) -> str:
+    who, br = _PO_FROM[key]
+    a, b = ("1 v 4", "2 v 3") if br == "sf" else ("5 v 8", "6 v 7")
+    return f"{who} of {a} vs {who} of {b}"
+
+
+def _po_stakes(cx, g, viewer=None) -> list:
+    """[(w|l, html)]: what winning and losing a game is worth, or (once it's
+    final) what the winner and loser got."""
+    m, key = cx["money"], g["key"]
+    wk2 = _po_wks(cx["r2"])
+    nm = lambda o: _po_name(o, viewer)  # noqa: E731
+    teams = [o for o in (g["a"], g["b"]) if o]
+    if key in ("sf1", "sf2"):
+        refund = ", ".join(f'{nm(o)} <b>{_po_d(m["spent"].get(o, 0))}</b>' for o in teams)
+        win = (f"the final ({wk2}) &middot; <b>{_po_d(m['champ'])}</b> to the champion, "
+               f"<b>{_po_d(m['second'])}</b> to the runner-up")
+        lose = f"the 3rd-place game: win it and get your own FAAB back &middot; {refund}"
+    elif key in ("c1", "c2"):
+        win = f"the 5th-place game ({wk2}) for the FAAB pot &middot; <b>{_po_d(m['pot'])}</b> less 3rd place's refund"
+        lose = f"the 7th-place game ({wk2}) &middot; no money on it"
+    elif key == "final":
+        win, lose = f"champion &middot; <b>{_po_d(m['champ'])}</b>", f"runner-up &middot; <b>{_po_d(m['second'])}</b> (doubles the buy-in)"
+    elif key == "third":
+        own = (" &middot; " + ", ".join(f'{nm(o)} <b>{_po_d(m["spent"].get(o, 0))}</b>' for o in teams)) if teams else ""
+        win, lose = f"3rd place &middot; gets back exactly their own FAAB spend{own}", "4th place &middot; no money"
+    elif key == "fifth":
+        win = f"5th place &middot; the rest of the <b>{_po_d(m['pot'])}</b> FAAB pot after 3rd's refund ({_po_rest(cx)})"
+        lose = "6th place &middot; no money"
+    elif key == "seventh":
+        win, lose = "7th place &middot; no money", "8th place &middot; no money"
+    else:
+        return []
+    if g["state"] == "final" and g["winner"]:
+        return [("w", f'<b>{_first(g["winner"])}</b> &middot; {win}'),
+                ("l", f'<b>{_first(g["loser"])}</b> &middot; {lose}')]
+    return [("w", win), ("l", lose)]
+
+
+def _po_stake_html(cx, g, viewer=None) -> str:
+    lab = {"w": "WIN", "l": "LOSE"} if g["state"] != "final" else {"w": "WON", "l": "LOST"}
+    return "".join(f'<div class="pos-st"><u class="{k}">{lab[k]}</u>{t}</div>' for k, t in _po_stakes(cx, g, viewer))
+
+
+def _po_face_css(owners) -> str:
+    """Each manager's photo once, as a class, so the page doesn't repeat the
+    same data URI on every row."""
+    rules = []
+    for o in owners:
+        src = _mgr_photo(str(o)) if o else None
+        if src:
+            rules.append(f'.kpo i.pof.f{o}{{background-image:url("{src}")}}')
+    return "<style>" + "".join(rules) + "</style>"
+
+
+def _po_face(o, me=None, cls: str = "") -> str:
+    return f'<i class="pof f{o}{" me" if me and o == me else ""}{" " + cls if cls else ""}"></i>'
+
+
+def _po_leg(kind: str, pts: float) -> str:
+    if kind == "proj":
+        return f'<s class="proj">&mdash;<small>proj {pts:.0f}</small></s>'
+    return f'<s class="{kind}">{pts:.1f}</s>'
+
+
+def _po_row(cx, g, side) -> str:
+    me, o = cx["me"], g[side]
+    legs = "".join(_po_leg(*l[side]) for l in g["legs"])
+    p = g["p_a"] if side == "a" else (100 - g["p_a"] if g["p_a"] is not None else None)
+    lost = g["state"] == "final" and g["winner"] != o
+    if g["state"] == "future":
+        big, sub = f'{g["proj_" + side]:.0f}', "projected"
+    else:
+        big, sub = f'{g["tot_" + side]:.1f}', ("final" if g["state"] == "final" else f'proj {g["proj_" + side]:.0f}')
+    tag = ("WON" if not lost else "") if g["state"] == "final" else f"{_po_pct(p)}%"
+    return (f'<div class="por{" me" if o == me else ""}{" lost" if lost else ""}">{_po_face(o, me)}<div class="pn"><b><i>{cx["seed_of"].get(o, "")}</i>'
+            f'{config.manager_name(o)}{" (you)" if o == me else ""}</b><small>{_rec_of(o)} &middot; FAAB spent '
+            f'{_po_d(cx["money"]["spent"].get(o, 0))}</small></div><div class="plg">{legs}</div>'
+            f'<div class="ptot"><strong>{big}</strong><small>{sub}</small></div><em>{tag}</em></div>')
+
+
+def _po_badge(g) -> str:
+    if g["state"] == "live":
+        return '<u class="live">LIVE</u>'
+    if g["state"] == "final":
+        return '<u class="final">FINAL</u>'
+    return "<u>UP NEXT</u>"
+
+
+def _po_sub(g) -> str:
+    n = len(g["weeks"])
+    sub = _po_wks(g["weeks"]) + (" &middot; two-week total" if n > 1 else "")
+    if g["state"] == "live" and n > 1:
+        done = sum(1 for l in g["legs"] if l["a"][0] != "proj")
+        sub += f" &middot; leg {max(done, 1)} of {n}"
+    return sub
+
+
+def _po_title(cx, g) -> str:
+    s = cx["seed_of"]
+    lab = _PO_LABEL.get(g["key"], "Playoff game")
+    if g["r"] == 1 and g["a"] and g["b"]:
+        lab += f' &middot; {s.get(g["a"], "")} v {s.get(g["b"], "")}'
+    return lab
+
+
+def _po_card(cx, g) -> str:
+    me = cx["me"]
+    side = "title" if g["kind"] == "W" else "cons"
+    mine = bool(me) and me in (g["a"], g["b"])
+    heads = "".join(f"<s>Wk {l['week']}</s>" for l in g["legs"])
+    so = "projected" if g["state"] == "future" else "so far" if g["state"] == "live" else "total"
+    return (f'<div class="poc {side}{" mine" if mine else ""}"><div class="poh"><b>{"Your game &middot; " if mine else ""}'
+            f'{_po_title(cx, g)}</b>{_po_badge(g)}<em>{_po_sub(g)}</em></div>'
+            f'<div class="por th"><i></i><i></i><div class="plg">{heads}</div><div class="ptot">{so}</div><em>win</em></div>'
+            f'{_po_row(cx, g, "a")}{_po_row(cx, g, "b")}<div class="pstk">{_po_stake_html(cx, g, me)}</div></div>')
+
+
+_PO_VS = '<em class="pvs">vs</em>'
+
+
+def _po_pending(cx, g) -> str:
+    me, s = cx["me"], cx["seed_of"]
+    side = "title" if g["kind"] == "W" else "cons"
+    groups = []
+    for grp in (g["cands_a"], g["cands_b"]):
+        if not grp:
             continue
-        sides = ""
-        for o, pct in ((m["a"], m["p_a"]), (m["b"], 100 - m["p_a"])):
-            meal = ('<div class="pot-meal">Buys the draft-night meal &middot; last in the regular season</div>'
-                    if o == last and not state["projected_seeds"] else "")
-            sides += (f'<div class="pot-s"><div class="pot-w">{_mgr_face(o)}<div><b>{_first(o)}</b>'
-                      f'<small>{_rec_of(o)} · {_po_pct(pct)} to win round 1</small></div></div>'
-                      f'<div class="pot-p win"><span>WIN</span><div><b>Plays for 5th: {take}</b>'
-                      f'<small>the rest of the FAAB pot, after 3rd place\'s refund</small></div></div>'
-                      f'<div class="pot-p lose"><span>LOSE</span><div><b>Season\'s over</b><small>nothing left to play for</small></div></div>'
-                      f'<div class="pot-o">Wins the FAAB pot <b>{_po_pct(state["place"][o][5])}</b></div>{meal}</div>')
-        cards.append(f'<div class="pot"><div class="pot-h"><span>Consolation · round 1</span>'
-                     f'<em>{_first(m["a"])} vs {_first(m["b"])}</em></div><div class="pot-g">{sides}</div></div>')
-    return '<div class="potc">' + "".join(cards) + "</div>" if cards else ""
+        names = " or ".join(_po_name(o, me) for o in grp)
+        seeds = " or ".join(str(s.get(o, "")) for o in grp)
+        groups.append(f'<i class="pog">{"".join(_po_face(o, me) for o in grp)}<em>{names}<small>seed {seeds}</small></em></i>')
+    return (f'<div class="poc sm {side}"><div class="poh"><b>{_PO_LABEL.get(g["key"], "")}</b><em>{_po_sub(g)}</em></div>'
+            f'<div class="popend">{_PO_VS.join(groups)}</div>'
+            f'<div class="pnote">{_po_from_txt(g["key"])}</div><div class="pstk">{_po_stake_html(cx, g, me)}</div></div>')
 
 
-def _render_playoff_home(cur: int, me) -> bool:
-    """The playoff sections at the top of Home. False when it's not the
-    playoffs yet (or anything fails), so Home shows the regular Grid."""
+def _po_game_html(cx, g) -> str:
+    return _po_card(cx, g) if g["a"] and g["b"] else _po_pending(cx, g)
+
+
+def _po_my_game(cx):
+    """The viewer's game: the round being played, else their last one."""
+    me = cx["me"]
+    if not me:
+        return None
+    rnd = cx["state"]["round"] + 1
+    mine = [g for g in cx["games"].values() if me in (g["a"], g["b"])]
+    now = [g for g in mine if g["r"] == rnd]
+    return (now or sorted(mine, key=lambda g: -(g["r"] or 0)) or [None])[0]
+
+
+def _po_my_card(cx) -> str:
+    g = _po_my_game(cx)
+    if not g:
+        return ""
+    me = cx["me"]
+    my = "a" if g["a"] == me else "b"
+    op = "b" if my == "a" else "a"
+    p_me = g["p_a"] if my == "a" else (100 - g["p_a"] if g["p_a"] is not None else None)
+
+    def side(o, sd, mine):
+        legs = " &middot; ".join(f'Wk {l["week"]} ' + (f'{l[sd][1]:.1f}' if l[sd][0] != "proj" else f'proj {l[sd][1]:.0f}')
+                                 for l in g["legs"])
+        src = _mgr_photo(str(o), "g" if mine else "r") or _mgr_photo(str(o)) or ""
+        big = f'{g["proj_" + sd]:.0f}' if g["state"] == "future" else f'{g["tot_" + sd]:.1f}'
+        yt = '<i class="yt"> &middot; YOU</i>' if mine else ""
+        return (f'<div class="pmy-s{" me" if mine else ""}"><div class="pmy-ph" style="background-image:url(\'{src}\')"></div>'
+                f'<div class="pmy-n"><i>{cx["seed_of"].get(o, "")}</i>{_first(o).upper()}{yt}</div>'
+                f'<small>{config.manager_name(o)} &middot; {_rec_of(o)}</small>'
+                f'<div class="pmy-t">{big}</div><small class="legs">{legs}</small></div>')
+    n = len(g["weeks"])
+    if g["state"] == "final":
+        mid = f'<b>{"WON" if g["winner"] == me else "LOST"}</b><em>final &middot; two-week total</em>'
+    else:
+        done = sum(1 for l in g["legs"] if l["a"][0] != "proj")
+        when = (f'leg {max(done, 1)} of {n} &middot; <i class="lv">LIVE</i>' if g["state"] == "live"
+                else f'starts wk {g["weeks"][0]}')
+        mid = (f'<b>{_po_pct(p_me)}%</b><em>to win{" the two-week game" if n > 1 else ""}</em>'
+               f'<small>proj {g["proj_" + my]:.0f} &ndash; {g["proj_" + op]:.0f}</small><small>{when}</small>')
+    head = f'Your game &middot; {_po_title(cx, g)} &middot; <u>{_po_wks(g["weeks"])}</u>'
+    return (f'<div class="pmy"><div class="pmy-h">{head}</div><div class="pmy-g">{side(me, my, True)}'
+            f'<div class="pmy-m">{mid}</div>{side(g[op], op, False)}</div>'
+            f'<div class="pmy-f">{_po_stake_html(cx, g, me)}</div></div>')
+
+
+def _po_round_cards(cx) -> str:
+    games, rnd = cx["games"], cx["state"]["round"]
+    order = ["sf1", "sf2", "c1", "c2"] if rnd == 0 else ["final", "third", "fifth", "seventh"]
+    now = [games[k] for k in order if k in games]
+    html = '<div class="pocs">' + "".join(_po_game_html(cx, g) for g in now) + "</div>"
+    if rnd == 0:
+        nxt = [games[k] for k in ("final", "third", "fifth", "seventh") if k in games]
+        html += (f'<div class="pocs-h">Still to come &middot; {_po_wks(cx["r2"])}</div><div class="pocs sm">'
+                 + "".join(_po_game_html(cx, g) for g in nxt) + "</div>")
+    else:
+        prev = [games[k] for k in ("sf1", "sf2", "c1", "c2") if k in games]
+        html += (f'<div class="pocs-h">Round 1 &middot; {_po_wks(cx["r1"])}</div><div class="pocs">'
+                 + "".join(_po_game_html(cx, g) for g in prev) + "</div>")
+    return html
+
+
+def _po_ladder(cx) -> str:
+    me, m, place = cx["me"], cx["money"], cx["place"]
+    title = sorted(cx["state"]["winners"], key=lambda o: cx["seed_of"].get(o, 99))
+
+    def chips(pos):
+        rows = sorted(((o, v.get(pos, 0)) for o, v in place.items() if v.get(pos, 0) >= 0.5), key=lambda x: -x[1])
+        return "".join(f'<i class="who{" me" if o == me else ""}">{_po_face(o)}{_first(o)} '
+                       f'<em>{"&#10003;" if v >= 99.95 else _po_pct(v) + "%"}</em></i>' for o, v in rows) \
+            or '<i class="who"><em>decided</em></i>'
+    worth = [(1, "Champion", "won the final", _po_d(m["champ"]), f"the balance of the {_po_d(m['purse'])} entry pot", "gold"),
+             (2, "Runner-up", "lost the final", _po_d(m["second"]), "doubles the buy-in", ""),
+             (3, "3rd place", "won the 3rd-place game", "Own FAAB back",
+              ", ".join(f"{_first(o)} {_po_d(m['spent'].get(o, 0))}" for o in title), ""),
+             (4, "4th place", "lost the 3rd-place game", "&mdash;", "nothing", "z"),
+             (5, "5th place", "won the 5th-place game", _po_rest(cx), f"the rest of the {_po_d(m['pot'])} FAAB pot", "pk"),
+             (6, "6th place", "lost the 5th-place game", "&mdash;", "nothing", "z"),
+             (7, "7th place", "won the 7th-place game", "&mdash;", "nothing", "z"),
+             (8, "8th place", "lost the 7th-place game", "&mdash;", "nothing", "z")]
+    rows = "".join(f'<div class="pol {c}"><div class="lp"><b><i>{n}</i>{lab}</b><small>{sub}</small></div>'
+                   f'<div class="lc"><b>{val}</b><small>{note}</small></div><div class="lw">{chips(n)}</div></div>'
+                   for n, lab, sub, val, note, c in worth)
+    return f'<div class="pold">{rows}</div>'
+
+
+def _po_lottery(cx) -> str:
+    me, place, st8 = cx["me"], cx["place"], cx["state"]
+    try:
+        tiers = lottery.standings_tiers(LEAGUE["sleeper_league_id"])
+    except Exception:  # noqa: BLE001 — the lottery table is a bonus
+        return ""
+    if not tiers:
+        return ""
+    total = sum(t["weight"] for t in tiers.values()) or 1
+    top = max(t["weight"] for t in tiers.values()) or 1
+
+    def status(o):
+        p = place.get(o, {})
+        if st8["status"] == "complete":
+            fin = max(range(1, 9), key=lambda k: p.get(k, 0))
+            return "z", f"finished {fin}{'st' if fin == 1 else 'nd' if fin == 2 else 'rd' if fin == 3 else 'th'}"
+        if o in st8["winners"]:
+            return ("title", "title alive") if p.get(1, 0) > 0 else ("title", "playing for 3rd")
+        return ("cons", "FAAB pot alive") if p.get(5, 0) > 0 else ("z", "playing for 7th")
+    trs = []
+    for o, t in sorted(tiers.items(), key=lambda kv: (-kv[1]["weight"], kv[1]["rank"])):
+        cls, lab = status(o)
+        trs.append(f'<div class="ptr{" me" if o == me else ""}"><b class="sd">{cx["seed_of"].get(o, "")}</b>'
+                   f'<div class="nm">{_po_face(o)}<b>{config.manager_name(o)}</b><small>{t["wins"]}-{t["losses"]}</small></div>'
+                   f'<div><em class="st {cls}">{lab}</em></div>'
+                   f'<div class="bl"><b>{t["weight"]:g}</b><i class="bar"><i style="width:{t["weight"] / top * 100:.0f}%"></i></i></div>'
+                   f'<div class="pk1">{t["weight"] / total * 100:.0f}%</div></div>')
+    locked = not st8["projected_seeds"]
+    weights = "/".join(f'{t["weight"]:g}' for t in sorted(tiers.values(), key=lambda t: -t["weight"]))
+    note = (f"Odds are the final regular-season standings, worst record to first ({weights} of {total:g} balls)."
+            + (" They are locked now: the playoffs don't move them, and the consolation bracket plays only for the FAAB pot."
+               if locked else " They lock when the last regular-season week is final."))
+    return (f'<div class="sub-h">The {SEASON + 1} draft lottery &middot; <u>{"locked" if locked else "projected"}</u></div>'
+            f'<div class="potab"><div class="ptr th"><b>Seed</b><b>Team</b><b>Now</b><b>Balls</b><b>#1 pick</b></div>{"".join(trs)}</div>'
+            f'<div class="pfoot">{note}</div>')
+
+
+def _po_honors(cx) -> str:
+    st8, hon = cx["state"], cx["state"]["honors"]
+    table = get_standings()
+    last_wk = cx["r2"][-1]
+
+    def tile(kick, o, sub, cls=""):
+        if o:
+            return (f'<div class="poh-t {cls}">{_po_face(o)}<div><small>{kick}</small>'
+                    f'<b>{config.manager_name(o)}</b><em>{sub}</em></div></div>')
+        return f'<div class="poh-t {cls} tbd"><div class="q">?</div><div><small>{kick}</small><b>Decided wk {sub}</b></div></div>'
+    proj = st8["projected_seeds"]
+    tiles = []
+    if table:
+        rc = table[0]["owner"]
+        tiles.append(tile(f"{SEASON} regular-season champ" + (" (so far)" if proj else ""), rc,
+                          f"{_rec_of(rc)} &middot; seed 1", "gold"))
+    tiles.append(tile(f"{SEASON} champion", hon.get("champion"),
+                      f"won the final &middot; {_po_d(cx['money']['champ'])}" if hon.get("champion") else last_wk, "gold"))
+    fifth = hon.get("fifth")
+    fifth_cash = (cx["money"]["pot"] - cx["money"]["spent"].get(hon.get("third"), 0)) if fifth and hon.get("third") else None
+    tiles.append(tile(f"5th place &middot; {_po_d(cx['money']['pot'])} FAAB pot", fifth,
+                      (f"takes {_po_d(fifth_cash)}" if fifth_cash is not None else "takes the FAAB pot") if fifth else last_wk, "pk"))
+    lc, yr = _po_champ()
+    if lc and lc in MANAGERS:
+        alive = lc in st8["winners"] and cx["place"].get(lc, {}).get(1, 0) > 0
+        sub = ("won it again" if hon.get("champion") == lc else "defending the title" if alive
+               else "out of the title race") + f' &middot; seed {cx["seed_of"].get(lc, "")}'
+        tiles.append(tile(f"{yr} champion", lc, sub, "c"))
+    if table:
+        lp = table[-1]["owner"]
+        tiles.append(tile("Draft-night meal" + (" (so far)" if proj else ""), lp,
+                          f"{_rec_of(lp)} &middot; last in the regular season, buys dinner"))
+    return '<div class="pohs">' + "".join(tiles) + "</div>"
+
+
+def _po_hero_data(cx, cur: int) -> dict:
+    """What the Bracket Grid template draws (its __DATA__)."""
+    st8, games, me, m = cx["state"], cx["games"], cx["me"], cx["money"]
+    seed_of, hon = cx["seed_of"], st8["honors"]
+    owners = [o for o in seed_of if o in st8["winners"] or o in st8["losers"]]
+    S = {seed_of[o]: {"k": o, "first": _first(o).upper(), "name": config.manager_name(o), "rec": _rec_of(o),
+                      "me": o == me, "ini": _initials(o)} for o in owners}
+    sd = lambda o: seed_of.get(o)  # noqa: E731
+    mine = _po_my_game(cx)
+    mine_key = mine["key"] if mine and mine["r"] == st8["round"] + 1 else None
+    plain = lambda h: re.sub(r"<[^>]+>", "", h).replace("&middot;", "·").replace("&ndash;", "–") \
+        .replace("&#36;", "$").replace("&amp;", "&")  # noqa: E731
+    chip_lab = {"sf1": "SEMI", "sf2": "SEMI", "c1": "CONS R1", "c2": "CONS R1", "final": "THE FINAL",
+                "third": "3RD-PLACE GAME", "fifth": "5TH-PLACE GAME", "seventh": "7TH-PLACE GAME"}
+    G = {}
+    for k, g in games.items():
+        if k not in _PO_LABEL:
+            continue
+        e = {"side": "title" if g["kind"] == "W" else "cons", "state": g["state"], "mine": k == mine_key,
+             "round": plain(_po_title(cx, g)), "wks": plain(_po_sub(g)),
+             "stakes": [[kd, plain(t)] for kd, t in _po_stakes(cx, g, me)]}
+        if g["r"] == 1:
+            pa, pb = (g["a"], g["b"]) if g["a"] and g["b"] else (g["cands_a"][0], g["cands_b"][0])
+            e["pa_seed"], e["pb_seed"] = sd(pa), sd(pb)
+        if g["a"] and g["b"]:
+            pa = g["p_a"] if g["p_a"] is not None else 50.0
+            e.update({"a": sd(g["a"]), "b": sd(g["b"]), "winner": sd(g["winner"])})
+            vs = f'{sd(g["a"])} v {sd(g["b"])}'
+            e["chip"] = ("YOUR GAME · " + vs) if k == mine_key else (chip_lab[k] + (" · " + vs if g["r"] == 1 else ""))
+            if g["state"] == "future":
+                e["sa"], e["sb"] = f'{g["proj_a"]:.0f}', f'{g["proj_b"]:.0f}'
+                e["line"] = f'PROJECTED · {_po_pct(pa)}/{_po_pct(100 - pa)}%'.replace("&lt;", "<").replace("&gt;", ">")
+                e["unit"] = "proj"
+                e["pj"] = f'projected totals · win {plain(_po_pct(pa))}% / {plain(_po_pct(100 - pa))}%'
+            elif g["state"] == "final":
+                e["sa"], e["sb"] = f'{g["tot_a"]:.1f}', f'{g["tot_b"]:.1f}'
+                e["line"] = f'FINAL · {_first(g["winner"]).upper()} WINS'
+                e["unit"] = "final"
+                e["pj"] = "final · two-week total"
+            else:
+                done = sum(1 for l in g["legs"] if l["a"][0] != "proj")
+                e["sa"], e["sb"] = f'{g["tot_a"]:.1f}', f'{g["tot_b"]:.1f}'
+                e["line"] = plain(f'PROJ {g["proj_a"]:.0f}–{g["proj_b"]:.0f} · {_po_pct(pa)}/{_po_pct(100 - pa)}%')
+                e["unit"] = "so far"
+                e["pj"] = plain(f'score so far · leg {max(done, 1)} of {len(g["weeks"])} · proj {g["proj_a"]:.0f}–'
+                                f'{g["proj_b"]:.0f} · win {_po_pct(pa)}% / {_po_pct(100 - pa)}%')
+        else:
+            e["chip"] = chip_lab[k]
+            e["from"] = [[sd(o) for o in grp] for grp in (g["cands_a"], g["cands_b"]) if grp]
+            e["fromTxt"] = _po_from_txt(k)
+            e["verb"] = "W" if _PO_FROM[k][0] == "winner" else "L"
+        G[k] = e
+    rounds = st8["rounds"]
+    plan = []
+    for i, wks in enumerate(rounds):
+        for j, w in enumerate(wks):
+            lab = (f"semis · consolation wk {j + 1}" if i == 0 else f"final · 3rd / 5th wk {j + 1}")
+            plan.append({"week": w, "label": lab, "cls": "now" if w == cur else "done" if w < cur else ""})
+    last = rounds[-1][-1]
+    if st8["status"] == "projected":
+        title, sub = f"{SEASON} PLAYOFFS · <b>PROJECTED</b>", f"if the season ended today · seeds lock after wk {rounds[0][0] - 1}"
+    elif st8["status"] == "complete":
+        title, sub = f"{SEASON} PLAYOFFS · <b>FINAL</b>", "the title and the FAAB pot are decided"
+    else:
+        title = f"{SEASON} PLAYOFFS · <b>WK {cur}</b> OF {last}"
+        rnd = rounds[st8["round"]]
+        leg = rnd.index(cur) + 1 if cur in rnd else 1
+        sub = ("semis + consolation" if st8["round"] == 0 else "final · 3rd · 5th · 7th") + \
+            (f" · leg {leg} of {len(rnd)} · live" if cur in rnd else f" · starts wk {rnd[0]}")
+    table = get_standings()
+    chips = []
+    if table:
+        rc = table[0]["owner"]
+        if rc in seed_of:
+            chips.append({"kind": "g", "seed": sd(rc), "label": "Reg-season champ", "text": f"{_first(rc)} {_rec_of(rc)}"})
+    if hon.get("champion"):
+        chips.append({"kind": "g", "seed": sd(hon["champion"]), "label": f"{SEASON} champ", "text": _first(hon["champion"])})
+    if hon.get("fifth"):
+        chips.append({"kind": "c", "seed": sd(hon["fifth"]), "label": "FAAB pot", "text": _first(hon["fifth"])})
+    lc, yr = _po_champ()
+    holo = None
+    if lc and lc in seed_of:
+        chips.append({"kind": "c", "seed": sd(lc), "label": f"{yr} champ", "text": _first(lc)})
+        src = _mgr_photo(str(lc), "holo")
+        if src:
+            alive = lc in st8["winners"] and cx["place"].get(lc, {}).get(1, 0) > 0
+            holo = {"src": src, "seed": sd(lc), "l1": f"{yr} CHAMP · {_first(lc).upper()}",
+                    "l2": ("WON IT AGAIN" if hon.get("champion") == lc else "DEFENDING THE TITLE" if alive
+                           else "OUT OF THE TITLE RACE")}
+    champ = hon.get("champion")
+    trophy = ({"l1": f"CHAMPION · ${m['champ']:,.0f}", "l2": config.manager_name(champ).upper()} if champ
+              else {"l1": f"CHAMPION · ${m['champ']:,.0f}", "l2": f"DECIDED WK {last} · RUNNER-UP ${m['second']:,.0f}"})
+    fifth = hon.get("fifth")
+    pot = ({"l1": f"${m['pot']:,.0f} FAAB POT", "l2": f"{_first(fifth).upper()} TAKES THE REST"} if fifth
+           else {"l1": f"${m['pot']:,.0f} FAAB POT", "l2": "5TH TAKES THE REST"})
+    return {"S": S, "G": G, "faces": {o: _mgr_photo(str(o)) or "" for o in owners}, "me": sd(me) if me else None,
+            "mineKey": mine_key, "trophy": trophy, "pot": pot, "holo": holo,
+            "hud": {"title": title, "sub": sub, "chips": chips, "weeks": plan}}
+
+
+def _po_hero_html(cx, cur: int) -> str:
+    from pathlib import Path
+    tpl = (Path(__file__).parent / "kreeper" / "static" / "grid_playoffs.html").read_text()
+    return tpl.replace("__DATA__", json.dumps(_po_hero_data(cx, cur)).replace("</", "<\\/"))
+
+
+def _render_playoff_home(me) -> bool:
+    """Home in playoff mode (the last regular-season week through the week
+    after the final, or previewed with ?playoffs=1). False, and Home shows
+    the regular Grid, when it isn't the playoffs or anything here fails."""
+    cur = _po_week()
+    if cur is None:
+        return False
     try:
         state = get_playoff_home(cur)
-        if not state:
+        if not state or not state.get("games"):
             return False
-        from pathlib import Path
-        tpl = Path(__file__).parent / "kreeper" / "static" / "grid_playoffs.html"
-        html = _playoff_grid_html(me, state, tpl.stat().st_mtime)
-        money = _po_money()
+        cx = _po_ctx(state, me)
+        hero = _po_hero_html(cx, cur)
+        faces = _po_face_css(state["seed_of"])
+        my = _po_my_card(cx)
+        rounds = _po_round_cards(cx)
+        ladder = _po_ladder(cx)
+        lot = _po_lottery(cx)
+        honors = _po_honors(cx)
     except Exception:  # noqa: BLE001 — the playoff Home is decoration; never take Home down
         return False
-    components.html(html, height=480)
-    st.markdown(_PO_CSS + _po_match_cards(state, me, money), unsafe_allow_html=True)
-    if state["projected_seeds"]:
-        st.caption("Projected seeds: the bracket locks when the last regular-season week is final.")
+    components.html(hero, height=660)
+    st.markdown(_PO_CSS + faces, unsafe_allow_html=True)
+    if me:
+        if my:
+            st.markdown(f'<div class="kpo">{my}</div>', unsafe_allow_html=True)
+    else:
+        st.markdown(_picker_html(compact=True), unsafe_allow_html=True)
+    r1, r2 = state["rounds"][0], state["rounds"][-1]
+    if state["status"] == "projected":
+        head, cap = 'If the season ended <span class="g">today</span>', f"semis + consolation round 1 · wks {r1[0]}–{r1[-1]}"
+    elif state["round"] == 0:
+        head, cap = 'This <span class="g">round</span>', f"semis + consolation round 1 · wks {r1[0]}–{r1[-1]}"
+    elif state["status"] == "complete":
+        head, cap = 'Final <span class="g">results</span>', f"the final and the placement games · wks {r2[0]}–{r2[-1]}"
+    else:
+        head, cap = 'This <span class="g">round</span>', f"the final and the placement games · wks {r2[0]}–{r2[-1]}"
+    st.markdown(theme.section_head(head, cap), unsafe_allow_html=True)
+    st.markdown(f'<div class="kpo">{rounds}</div>', unsafe_allow_html=True)
     st.markdown(theme.section_head('What every finish is <span class="g">worth</span>',
-                                   "the entry pot and the FAAB pot"), unsafe_allow_html=True)
-    st.markdown(_po_ladder(state, me, money), unsafe_allow_html=True)
-    cons = _po_consolation(state, money)
-    if cons:
-        st.markdown(theme.section_head('Playing for the <span class="g">FAAB pot</span>', "the consolation bracket"),
-                    unsafe_allow_html=True)
-        st.caption("Two wins takes 5th: the rest of the FAAB pot after 3rd place gets their refund. "
-                   "Lose once and the season's over. The draft lottery runs off the regular season, so "
-                   "these games don't change anyone's odds.")
-        st.markdown(cons, unsafe_allow_html=True)
+                                   "the entry pot, the FAAB pot, the lottery"), unsafe_allow_html=True)
+    st.markdown(f'<div class="kpo">{ladder}{lot}</div>', unsafe_allow_html=True)
+    st.markdown(theme.section_head('<span class="g">Honors</span>', "this year so far, and last year"),
+                unsafe_allow_html=True)
+    notes = ["Seeds and records are Sleeper's; ties in the standings are broken on points for."]
+    if state["projected_seeds"]:
+        notes.append("Projected seeds: the bracket locks when the last regular-season week is final.")
+    notes.append("Every playoff game is decided on total points over its weeks. Win % comes from each "
+                 "lineup's projection, simulated 12,000 times.")
+    st.markdown(f'<div class="kpo">{honors}<div class="pfoot notes">{"<br>".join(notes)}</div></div>',
+                unsafe_allow_html=True)
     return True
 
 
@@ -2736,13 +3191,15 @@ def _render_home_in_season() -> None:
     # ---- the Grid: in the playoffs, both brackets and what's at stake;
     # before then, playoff odds as towers with last year's champ over them ----
     me = _me()
-    if not _render_playoff_home(cur, me):
+    po = _render_playoff_home(me)
+    if not po:
         _render_grid_hero()
 
-    # ---- your week (the Command Center) ----
+    # ---- your week (the Command Center); in the playoffs the picker already
+    # sits where the Your game card would be ----
     if me:
         _render_home_my_week(me, cur)
-    else:
+    elif not po:
         st.markdown(_picker_html(compact=True), unsafe_allow_html=True)
 
     # ---- the week's biggest game, then every matchup by what's at stake ----

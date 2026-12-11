@@ -1080,6 +1080,9 @@ i.mf.gw-f{ width:40px; height:40px; border-color:var(--kg, #d4b15e); }
 @media (max-width:760px){ iframe[srcdoc*="kreeper-grid-hero"]{ height:300px !important; }
   /* Streamlit sizes the container itself (no stylesheet rule to beat), so cap it */
   [data-testid="stElementContainer"]:has(> iframe[srcdoc*="kreeper-grid-hero"]){ max-height:300px; overflow:hidden; } }
+/* the playoff Bracket Grid (kreeper/static/grid_playoffs.html) needs more room on a phone: its camera takes sit in a row under the 3D view */
+@media (max-width:760px){ iframe[srcdoc*="kreeper-grid-hero"][srcdoc*="kreeper-po-grid"]{ height:600px !important; }
+  [data-testid="stElementContainer"]:has(> iframe[srcdoc*="kreeper-po-grid"]){ max-height:600px; } }
 @media (max-width:760px){ .kx.wr{ grid-template-columns:repeat(2,1fr); } .kx .rc-row{ grid-template-columns:repeat(2,minmax(0,1fr)); } .kx .wr-b{ grid-template-columns:30px 70px 1fr 46px; } }
 /* ---- 3D motion ---- */
 /* 1. fight-night entrance (app._intro adds .in once per page load) */
