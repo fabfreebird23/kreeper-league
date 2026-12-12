@@ -470,6 +470,16 @@ function buildScene(mode){
 const mineG = D.mineKey ? G[D.mineKey] : null;
 const mx = mineG ? mineG.x : XR1, mz = mineG ? mineG.z : 0;
 const ZT = (ROWZ[1] + ROWZ[3]) / 2, ZC = (ROWZ[5] + ROWZ[7]) / 2;
+/* phone takes look across the bracket (seeds run left to right), so a portrait screen is narrow for them:
+   each one names the points that must stay in frame and mount() pulls the camera in until they just fit */
+const zsOf = seeds => seeds.map(n => ROWZ[n]);
+const span = (zs, x0, x1, top) => [Math.min(...zs) - 1.4, Math.max(...zs) + 1.4].flatMap(z => [[x0, 0, z], [XP, 2.2, z], [x1, top, z]]);
+const sideFit = side => side === 'title'
+  ? span(zsOf([1, 2, 3, 4]), XP - 3.2, X2, 1.9).concat([[XD, 5.6, G.final.z], [XD, 0, G.final.z - 2.6]], D.holo ? [[XD + .6, 3.9, G.final.z - 5.4]] : [])
+  : span(zsOf([5, 6, 7, 8]), XP - 3.2, X2, 1.9).concat([[XD, 4.1, G.fifth.z], [XD, 0, G.seventh.z + 1.6]]);
+const gameFit = key => { const g = G[key];
+  return R1.indexOf(key) >= 0 ? span(zsOf([g.pa_seed, g.pb_seed]), XP - 3.2, g.x + .6, 2.4)
+    : [-3.6, 3.6].flatMap(dz => [[g.x - 1.2, 0, g.z + dz], [g.x + 1.2, 2.6, g.z + dz]]).concat(key === 'final' ? [[XD, 4.1, g.z]] : key === 'fifth' ? [[XD, 2.6, g.z]] : []); };
 const TAKES = {
   desk:{
     whole:{p:[-4.2, 29, 31], t:[-4.2, 0, .8], fov:34},
@@ -479,9 +489,9 @@ const TAKES = {
   },
   phone:{
     whole:{p:[-33, 44, .4], t:[0, 0, .4], fov:36, lod:'min'},
-    title:{p:[-34, 21, ZT], t:[-4, .5, ZT], fov:44, lod:'nocons'},
-    cons:{p:[-34, 21, ZC], t:[-4, .5, ZC], fov:44, lod:'notitle'},
-    mine:{p:[mx - 24, 15, mz], t:[mx - 1, .5, mz], fov:44, lod:'only:' + (D.mineKey || '')},
+    title:{p:[-34, 21, ZT], t:[-4, .5, ZT], fov:44, lod:'nocons', fit:sideFit('title')},
+    cons:{p:[-34, 21, ZC], t:[-4, .5, ZC], fov:44, lod:'notitle', fit:sideFit('cons')},
+    mine:{p:[mx - 24, 15, mz], t:[mx - 1, .5, mz], fov:44, lod:'only:' + (D.mineKey || ''), fit:mineG && gameFit(D.mineKey)},
   },
 };
 const TAKE_NAMES = [['whole', 'Whole bracket'], ['title', 'Title side'], ['cons', 'Consolation']].concat(mineG ? [['mine', 'Your game']] : []);
@@ -505,14 +515,27 @@ function mount(stage, mode, opts){
   }
   const takes = TAKES[mode];
   let take = 'whole', lod = takes[take].lod;
-  const pose = v => ({p:up3(v.p), t:up3(v.t), fov:v.fov});
+  // a phone take with fit points: keep its look direction and find the nearest distance where every point fits the
+  // frame for this stage's aspect (small side margins, clear of the HUD title and of an open game card), then lens-shift
+  // the view (sy, in NDC) so the points sit centred in that free band
+  const fc = new THREE.PerspectiveCamera();
+  function fitPose(P, pts, below){ const dir = P.p.clone().sub(P.t).normalize(), V = pts.map(up3), H = stage.clientHeight;
+    const top = 1 - 2 * 58 / H, bot = -1 + 2 * ((below || 0) + 12) / H;
+    fc.fov = P.fov; fc.aspect = stage.clientWidth / H; fc.updateProjectionMatrix();
+    const spread = d => { fc.position.copy(P.t).addScaledVector(dir, d); fc.lookAt(P.t); fc.updateMatrixWorld();
+      let y0 = 9, y1 = -9, ok = true; V.forEach(v => { const s = v.clone().project(fc); ok = ok && s.z < 1 && Math.abs(s.x) <= .93; y0 = Math.min(y0, s.y); y1 = Math.max(y1, s.y); });
+      return {ok:ok && y1 - y0 <= top - bot, y0, y1}; };
+    let lo = 6, hi = 90;
+    for (let i = 0; i < 22; i++){ const d = (lo + hi) / 2; if (spread(d).ok) hi = d; else lo = d; }
+    const f = spread(hi); P.p.copy(P.t).addScaledVector(dir, hi); P.sy = (top + bot) / 2 - (f.y0 + f.y1) / 2; return P; }
+  const pose = (v, below) => { const P = {p:up3(v.p), t:up3(v.t), fov:v.fov, sy:0}; return v.fit ? fitPose(P, v.fit, below) : P; };
   let to = pose(takes[take]);
   const flyFrom = () => { const f = pose(takes[take]); f.p.sub(f.t).applyAxisAngle(new THREE.Vector3(0, 1, 0), mode === 'desk' ? -.75 : .6).multiplyScalar(1.7).add(f.t); f.p.y += 10; return f; };
   let from = STILL ? pose(takes[take]) : flyFrom(), k0 = 0, kDur = 3.6;
   let yaw = 0, pitch = 0, drag = null, t0 = performance.now(), raf = 0, on = false, lastT = 0;
   const go = (v, dur) => { from = curPose(lastT); to = v; k0 = lastT; kDur = STILL ? 0.0001 : (dur || 1.5); };
   function curPose(t){ const k = easeIO(clamp01((t - k0) / kDur));
-    return {p:from.p.clone().lerp(to.p, k), t:from.t.clone().lerp(to.t, k), fov:from.fov + (to.fov - from.fov) * k}; }
+    return {p:from.p.clone().lerp(to.p, k), t:from.t.clone().lerp(to.t, k), fov:from.fov + (to.fov - from.fov) * k, sy:from.sy + (to.sy - from.sy) * k}; }
   const dref = mode === 'desk' ? 30 : 34;
   function keepSize(){ W.keep.forEach(s => { const d = s.position.distanceTo(cam.position), k = Math.min(s.userData.cap || 1.45, Math.max(1, Math.pow(d / dref, .8)));
     s.scale.set(s.userData.base[0] * k, s.userData.base[1] * k, 1); }); }
@@ -522,7 +545,8 @@ function mount(stage, mode, opts){
     v.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw + drift);
     const side = new THREE.Vector3().crossVectors(v, new THREE.Vector3(0, 1, 0)).normalize();
     v.applyAxisAngle(side, pitch);
-    cam.position.copy(P.t).add(v); cam.fov = P.fov; cam.updateProjectionMatrix(); cam.lookAt(P.t); }
+    cam.position.copy(P.t).add(v); cam.fov = P.fov; cam.updateProjectionMatrix(); cam.lookAt(P.t);
+    if (P.sy){ cam.projectionMatrix.elements[9] -= P.sy; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); } }
   function render(){ r.autoClear = true; comp ? comp.render() : r.render(W.scene, cam);
     r.autoClear = false; r.clearDepth(); r.render(W.over, cam); r.autoClear = true; }
   function frame(now){
@@ -540,9 +564,9 @@ function mount(stage, mode, opts){
   const card = opts.card;
   const r1k = key => R1.indexOf(key) >= 0;
   function focusGame(key){ const g = G[key];
-    const v = mode === 'desk' ? (r1k(key) ? {p:[g.x - 3.2, 15.5, g.z + 15.5], t:[g.x - 3.2, .5, g.z - 2.4], fov:40} : {p:[g.x + .3, 17, g.z + 18], t:[g.x + .3, .5, g.z - 1.2], fov:40}) : {p:[g.x - 24, 15, g.z], t:[g.x, .5, g.z], fov:42};
-    lod = mode === 'phone' ? 'only:' + key : g.side === 'title' ? 'nocons' : 'notitle'; go(pose(v), 1.3);
-    card(key, mode === 'desk' ? (r1k(key) ? 'r' : 'l') : ''); opts.buttons.forEach(b => b.classList.remove('on')); if (STILL) frame(); }
+    const v = mode === 'desk' ? (r1k(key) ? {p:[g.x - 3.2, 15.5, g.z + 15.5], t:[g.x - 3.2, .5, g.z - 2.4], fov:40} : {p:[g.x + .3, 17, g.z + 18], t:[g.x + .3, .5, g.z - 1.2], fov:40}) : {p:[g.x - 24, 15, g.z], t:[g.x, .5, g.z], fov:42, fit:gameFit(key)};
+    lod = mode === 'phone' ? 'only:' + key : g.side === 'title' ? 'nocons' : 'notitle';
+    card(key, mode === 'desk' ? (r1k(key) ? 'r' : 'l') : ''); const gc = stage.querySelector('.gcard'); go(pose(v, gc ? gc.offsetHeight + 10 : 0), 1.3); opts.buttons.forEach(b => b.classList.remove('on')); if (STILL) frame(); }
   let down = null;
   stage.addEventListener('pointerdown', e => { if (e.target !== r.domElement) return; down = {x:e.clientX, y:e.clientY};
     drag = {x:e.clientX, y:e.clientY, yaw, pitch}; try { r.domElement.setPointerCapture(e.pointerId); } catch(_){} r.domElement.style.cursor = 'grabbing'; });
