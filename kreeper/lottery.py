@@ -1,26 +1,34 @@
 """Draft-order lottery for The Kreeper League.
 
-House rule (config.yaml has the weights): one combined weighted draw across
-all `num_teams` teams sets next season's DRAFT ORDER directly (lottery rank
-1 drafts 1st overall, rank N drafts last; it sets a position, not a "choose
-your slot" order).
+House rule (config.yaml has the weights and the finish order): one combined
+weighted draw across all `num_teams` teams sets next season's DRAFT ORDER
+directly (lottery rank 1 drafts 1st overall, rank N drafts last; it sets a
+position, not a "choose your slot" order).
 
-The odds run off the REGULAR-SEASON standings, worst to first: the team
-with the worst record gets the most balls (weights[0]), the regular-season
-champion the fewest. Ties on record go to points for, lower points = worse
-standing, the same way Sleeper ranks the table. The playoffs and the
-consolation bracket don't touch the lottery at all: the consolation bracket
-plays only for the FAAB pot (see faab.py).
+The odds run off each team's FINAL PLAYOFF FINISH: 1st-4th from the title
+bracket, 5th-8th from the consolation bracket. Which finish takes which
+lottery rank depends on the season (config `lottery.finish_order`):
 
-(Earlier versions mapped BRACKET placement onto the odds. The bracket
-helpers below stay because faab.pot_split still needs real bracket
-placements, computed from per-round scores rather than Sleeper's own w/l
-fields, which were wrong for a multi-week round in this league's 2025 data.)
+  * through 2025: 5,6,7,8,1,2,3,4 (consolation teams first, the best
+    finisher of each group getting that group's better odds);
+  * 2026 on (the "Chase sucks" motion): 8 to 1. 8th overall, the loser of
+    the 7th-place game, gets the most balls; the champion the fewest. So
+    every consolation loss improves your odds, while the 5th-place game
+    winner takes what's left of the FAAB pot (see faab.py).
+
+The odds lock only once both brackets' placement games are final per
+Sleeper (it fills each game's `w` when the game is over). Winners are still
+decided from real per-round scores, never from Sleeper's own w/l fields,
+which were wrong for a multi-week round in this league's 2025 data.
+
+The regular-season standings don't touch the lottery. (The regular-season
+last-place team picks and pays for the draft-night meal, a separate rule.)
 
 Pure logic module, no Streamlit here.
 """
 from __future__ import annotations
 
+import math
 import random
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -140,60 +148,108 @@ def _standings(league_id: str) -> List[Tuple[str, int, int, float]]:
     return out
 
 
-def _last_regular_week(league_id: str) -> int:
-    st = (sleeper.get_league(league_id) or {}).get("settings") or {}
-    return max(1, int(st.get("playoff_week_start") or 15) - 1)
+def _placements_final(bracket: List[Dict[str, Any]]) -> bool:
+    """True once Sleeper has marked every placement game (`p`) of a bracket
+    as played (`w` set). Only the presence of `w` is read here, never its
+    value: who won comes from real scores."""
+    games = [g for g in (bracket or []) if g.get("p")]
+    return bool(games) and all(g.get("w") is not None for g in games)
 
 
-def regular_season_complete(league_id: Optional[str] = None) -> bool:
-    """True once every team has played its full regular-season schedule,
-    which is when the lottery odds lock."""
+def overall_placements(league_id: Optional[str] = None) -> Dict[int, str]:
+    """{overall finish 1..N: owner_id} once both brackets are final, {}
+    before then. Title-bracket placements are finishes 1..k, consolation
+    placements k+1..N."""
     league_id = league_id or config.league()["sleeper_league_id"]
-    games = _last_regular_week(league_id)
-    rows = _standings(league_id)
-    return bool(rows) and all(w + l >= games for _o, w, l, _pf in rows)
-
-
-def _worst_first(rows: List[Tuple[str, int, int, float]]) -> List[Tuple[str, int, int, float]]:
-    """Regular-season standings, worst team first: win %, then points for."""
-    def win_pct(w: int, l: int) -> float:
-        return w / (w + l) if (w + l) else 0.0
-    return sorted(rows, key=lambda r: (win_pct(r[1], r[2]), r[3]))
-
-
-def standings_tiers(league_id: Optional[str] = None) -> Dict[str, Dict[str, Any]]:
-    """{owner_id: {"weight", "rank", "standing", "wins", "losses",
-    "points_for"}} from the CURRENT standings: lottery rank 1 (the most
-    balls) is the worst record, `standing` is the normal table position
-    (1 = best). Final once regular_season_complete()."""
-    league_id = league_id or config.league()["sleeper_league_id"]
-    weights = config.lottery_weights()
-    rows = _worst_first(_standings(league_id))
-    if len(weights) != len(rows):
-        raise ValueError(f"lottery.weights has {len(weights)} entries but the league has {len(rows)} teams")
-    n = len(rows)
-    return {o: {"weight": weights[i], "rank": i + 1, "standing": n - i, "wins": w, "losses": l,
-                "points_for": pf} for i, (o, w, l, pf) in enumerate(rows)}
+    wb = sleeper.get_winners_bracket(league_id)
+    lb = sleeper.get_losers_bracket(league_id)
+    if not (_placements_final(wb) and _placements_final(lb)):
+        return {}
+    wp = _resolve_bracket_placements(wb, league_id)
+    lp = _resolve_bracket_placements(lb, league_id)
+    if not wp or not lp:
+        return {}
+    r2o = _roster_to_owner(league_id)
+    out = {p: r2o.get(rid) for p, rid in wp.items()}
+    out.update({len(wp) + p: r2o.get(rid) for p, rid in lp.items()})
+    return out
 
 
 def season_is_complete(league_id: Optional[str] = None) -> bool:
     """True once BOTH the championship and consolation brackets have every
-    placement game decided (per real scores, not the bracket API's own
-    w/l fields)."""
-    league_id = league_id or config.league()["sleeper_league_id"]
-    wb = sleeper.get_winners_bracket(league_id)
-    lb = sleeper.get_losers_bracket(league_id)
-    return bool(_resolve_bracket_placements(wb, league_id)) and \
-        bool(_resolve_bracket_placements(lb, league_id))
+    placement game final (the lottery locks then)."""
+    return bool(overall_placements(league_id))
 
 
-def final_tiers(league_id: Optional[str] = None) -> Optional[Dict[str, Dict[str, Any]]]:
-    """The locked lottery odds: standings_tiers() once the regular season is
-    over, None before then (callers treat that as "not final yet")."""
-    league_id = league_id or config.league()["sleeper_league_id"]
-    if not regular_season_complete(league_id):
+playoffs_final = season_is_complete
+
+
+def weight_by_finish(season: Optional[int] = None,
+                     weights: Optional[List[float]] = None) -> Dict[int, float]:
+    """{overall finish: ball weight} for a season's rule."""
+    weights = list(weights if weights is not None else config.lottery_weights())
+    order = config.lottery_finish_order(season)
+    if len(order) != len(weights):
+        raise ValueError(f"lottery.weights has {len(weights)} entries but finish_order has {len(order)}")
+    return {f: weights[i] for i, f in enumerate(order)}
+
+
+def rank_by_finish(season: Optional[int] = None) -> Dict[int, int]:
+    """{overall finish: lottery rank (1 = most balls)}."""
+    return {f: i + 1 for i, f in enumerate(config.lottery_finish_order(season))}
+
+
+def tiers_from_finishes(finishes: Dict[int, str], season: Optional[int] = None) -> Dict[str, Dict[str, Any]]:
+    """{owner: {"weight", "rank", "finish", "tier"}} from {finish: owner}."""
+    wbf = weight_by_finish(season)
+    if len(finishes) != len(wbf):
+        raise ValueError(f"lottery.weights has {len(wbf)} entries but the brackets cover {len(finishes)} teams")
+    rbf = rank_by_finish(season)
+    half = len(wbf) // 2
+    return {o: {"weight": wbf[f], "rank": rbf[f], "finish": f,
+                "tier": "championship" if f <= half else "consolation"}
+            for f, o in finishes.items()}
+
+
+def final_tiers(league_id: Optional[str] = None, season: Optional[int] = None
+                ) -> Optional[Dict[str, Dict[str, Any]]]:
+    """The locked lottery odds once the playoffs are final, None before then
+    (callers treat that as "not final yet": project instead)."""
+    fin = overall_placements(league_id)
+    if not fin:
         return None
-    return standings_tiers(league_id)
+    return tiers_from_finishes(fin, season)
+
+
+def project_from_finishes(place: Dict[str, Dict[int, float]], season: Optional[int] = None,
+                          weights: Optional[List[float]] = None) -> Dict[str, Dict[str, Any]]:
+    """Each team's projected lottery picture from its chance (in %) of each
+    overall finish (playoff_home.bracket_state's `place`):
+    {owner: {"pick1": % chance of the #1 pick (sum of P(finish) x weight
+    share), "exp_weight": expected balls, "by_rank": {lottery rank: %},
+    "likely_rank", "likely_finish", "likely_weight", "locked": bool (one
+    finish is certain)}}."""
+    wbf = weight_by_finish(season, weights)
+    rbf = {f: i + 1 for i, f in enumerate(config.lottery_finish_order(season))}
+    total = sum(wbf.values()) or 1.0
+    out: Dict[str, Dict[str, Any]] = {}
+    for o, dist in place.items():
+        dist = {int(f): float(p) for f, p in dist.items()}
+        mass = sum(dist.values()) or 1.0
+        p = {f: dist.get(f, 0.0) / mass for f in wbf}
+        exp_w = sum(p[f] * wbf[f] for f in wbf)
+        likely = max(wbf, key=lambda f: (p[f], -f))
+        out[o] = {"pick1": 100.0 * exp_w / total, "exp_weight": exp_w,
+                  "by_rank": {rbf[f]: 100.0 * p[f] for f in wbf},
+                  "likely_rank": rbf[likely], "likely_finish": likely, "likely_weight": wbf[likely],
+                  "likely_p": 100.0 * p[likely], "locked": p[likely] >= 0.9995}
+    return out
+
+
+def pick1_share(weight: float, weights: Optional[List[float]] = None) -> float:
+    """A weight's share of all the balls, in % (= its #1-pick odds)."""
+    total = sum(weights if weights is not None else config.lottery_weights()) or 1.0
+    return 100.0 * weight / total
 
 
 def position_probabilities(weights: Dict[str, float]) -> Dict[str, List[float]]:
@@ -248,34 +304,82 @@ def draw_order(weights: Dict[str, float], rng: Optional[random.Random] = None) -
     return order
 
 
-def live_projection(
-    league_id: Optional[str] = None, playoff_teams: Optional[int] = None
-) -> Optional[List[Dict[str, Any]]]:
-    """Mid-season: the odds if the regular season ended today, i.e. each
-    team's weight at its CURRENT standing. None before any games are played.
-    `playoff_teams` is accepted for compatibility and no longer used: the
-    brackets don't affect the lottery."""
+def _expected_weight_given_group(members: List[Tuple[str, float]],
+                                 payoff: List[float]) -> Dict[str, float]:
+    """members: [(owner, positive_strength)] for one bracket; payoff[i] is
+    the balls for finishing i-th IN that bracket (i=0 = its champion).
+    The strongest member is the likeliest bracket champion."""
+    if not members:
+        return {}
+    power = {o: max(1e-6, s) for o, s in members}
+    probs = position_probabilities(power)
+    return {o: sum(probs[o][i] * payoff[i] for i in range(len(payoff))) for o, _ in members}
+
+
+def _heuristic_projection(ranked: List[Tuple[str, float]], steepness: float,
+                          season: Optional[int], playoff_teams: Optional[int],
+                          weights: Optional[List[float]]) -> List[Dict[str, Any]]:
+    """Before the brackets exist: `ranked` is [(owner, strength)], weakest
+    first. A logistic guess at who lands in which bracket, then each
+    bracket played out as a mini-tournament, mapped to balls by the
+    season's finish order. A planning heuristic, not a simulation."""
+    wbf = weight_by_finish(season, weights)
+    n = len(wbf)
+    playoff_teams = playoff_teams or n // 2
+    n_consol = n - playoff_teams
+    title_pay = [wbf[f] for f in range(1, playoff_teams + 1)]
+    cons_pay = [wbf[f] for f in range(playoff_teams + 1, n + 1)]
+    cons_exp = _expected_weight_given_group(ranked[:n_consol], cons_pay)
+    title_exp = _expected_weight_given_group(ranked[n_consol:], title_pay)
+    cons_avg = sum(cons_pay) / max(1, len(cons_pay))
+    title_avg = sum(title_pay) / max(1, len(title_pay))
+    boundary = n_consol - 0.5
+    rows = []
+    for idx, (owner, _s) in enumerate(ranked):
+        p_title = 1.0 / (1.0 + math.exp(-steepness * (idx - boundary)))
+        p_cons = 1.0 - p_title
+        w = p_cons * cons_exp.get(owner, cons_avg) + p_title * title_exp.get(owner, title_avg)
+        rows.append({"owner": owner, "p_consolation": round(p_cons, 3), "p_playoff": round(p_title, 3),
+                     "proj_weight": round(w, 2)})
+    return rows
+
+
+def live_projection(league_id: Optional[str] = None, playoff_teams: Optional[int] = None,
+                    season: Optional[int] = None) -> Optional[List[Dict[str, Any]]]:
+    """Mid-season, before the brackets are set: a heuristic projection of
+    each team's balls from this season's record and points for. None before
+    any games are played. Once the playoffs start, the playoff Home's
+    bracket simulation (project_from_finishes) replaces this."""
     league_id = league_id or config.league()["sleeper_league_id"]
     rows = _standings(league_id)
     if not rows or sum(w + l for _, w, l, _ in rows) == 0:
         return None
-    tiers = standings_tiers(league_id)
-    out = [{"owner": o, "wins": v["wins"], "losses": v["losses"], "points_for": v["points_for"],
-            "standing": v["standing"], "proj_weight": v["weight"]} for o, v in tiers.items()]
-    out.sort(key=lambda r: -r["proj_weight"])
-    return out
+
+    def win_pct(w: int, l: int) -> float:
+        return w / (w + l) if (w + l) else 0.0
+    ranked_rows = sorted(rows, key=lambda t: (win_pct(t[1], t[2]), t[3]))   # worst first
+    strength = [(o, 1.0 + win_pct(w, l) * 10 + pf / 1000) for o, w, l, pf in ranked_rows]
+    gp = max(w + l for _, w, l, _ in rows)
+    proj = _heuristic_projection(strength, 0.35 + 0.12 * gp, season, playoff_teams, None)
+    rec = {o: (w, l, pf) for o, w, l, pf in rows}
+    for r in proj:
+        r["wins"], r["losses"], r["points_for"] = rec[r["owner"]]
+    proj.sort(key=lambda r: -r["proj_weight"])
+    return proj
 
 
-def preseason_projection(
-    power: Dict[str, float], playoff_teams: Optional[int] = None, weights: Optional[List[float]] = None,
-) -> List[Dict[str, Any]]:
-    """Before any games: project the odds from a pre-season strength signal
-    (`power`: owner_id -> strength, higher = stronger, e.g. the Title Odds
-    power score). The weakest team projects to the worst record and so the
-    most balls. `playoff_teams` is accepted for compatibility, unused."""
-    weights = list(weights or config.lottery_weights())
-    ranked = sorted(power, key=lambda o: power[o])          # weakest first
-    out = [{"owner": o, "power_rank": len(ranked) - i, "proj_weight": weights[i] if i < len(weights) else 0}
-           for i, o in enumerate(ranked)]
-    out.sort(key=lambda r: -r["proj_weight"])
-    return out
+def preseason_projection(power: Dict[str, float], playoff_teams: Optional[int] = None,
+                         weights: Optional[List[float]] = None,
+                         season: Optional[int] = None) -> List[Dict[str, Any]]:
+    """Before any games: the same heuristic from a pre-season strength
+    signal (`power`: owner -> strength, higher = stronger, e.g. the Title
+    Odds power score), at a fixed modest confidence. [] if `power` is
+    empty."""
+    if not power:
+        return []
+    ranked = sorted(power.items(), key=lambda kv: kv[1])   # weakest first
+    proj = _heuristic_projection(ranked, 0.5, season, playoff_teams, weights)
+    for i, r in enumerate(proj):
+        r["power_rank"] = len(proj) - i
+    proj.sort(key=lambda r: -r["proj_weight"])
+    return proj

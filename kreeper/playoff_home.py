@@ -180,11 +180,30 @@ def build_games(wb: List[dict], lb: List[dict], rounds: List[List[int]],
     return out
 
 
+def place_if(cond: Dict[tuple, List[int]], offset: int, mid: int, owners) -> Dict[str, dict]:
+    """{owner: {"win": {finish: %}, "lose": {finish: %}}} for one game, from
+    bracket_state's conditional counts. An outcome no simulation produced
+    (a decided game's other result) is left out."""
+    out: Dict[str, dict] = {}
+    for o in owners:
+        if not o:
+            continue
+        row = {}
+        for won, lab in ((True, "win"), (False, "lose")):
+            c = cond.get((offset, mid, o, won))
+            if c and c[0]:
+                row[lab] = {f: 100.0 * c[f] / c[0] for f in range(1, 9) if c[f]}
+        if row:
+            out[o] = row
+    return out
+
+
 def bracket_state(league_id: str, season: int, cur: int, standings: List[str],
                   n_sims: int = 20000, seed: int = 7) -> Optional[dict]:
     """None before the last regular-season week. Otherwise
     {"rounds": [[weeks], ...], "round": index of the round being played (or
      next), "matches": [current-round matchups], "place": {owner: {1..8: %}},
+     "games": build_games' games, each with "place_if" (see place_if),
      "winners": [owners], "losers": [owners], "projected_seeds": bool}."""
     s = playoffs._settings(league_id)
     if cur < s["last_regular"]:
@@ -231,11 +250,16 @@ def bracket_state(league_id: str, season: int, cur: int, standings: List[str],
 
     teams = {o for br in (wb, lb) for m in br for o in (m.get("t1"), m.get("t2")) if o}
     rng = random.Random(seed)
+    seed_rank = {o: i + 1 for i, o in enumerate(standings)}
     place = {o: [0] * 9 for o in teams}
     wins_by: Dict[tuple, int] = {}
+    # place counts conditional on each game's result: (offset, m, owner, won) -> [n, finish counts 1..8]
+    cond: Dict[tuple, List[int]] = {}
     for _ in range(n_sims):
         pts = {o: {wk: (lambda d: rng.gauss(d[0], d[1]) if d[1] else d[0])(dist(o, wk)) for wk in all_weeks}
                for o in teams}
+        sim_place: Dict[str, int] = {}
+        played: List[Tuple[int, int, str, str]] = []
         for offset, br in ((0, wb), (4, lb)):
             res: Dict[int, Tuple[str, str]] = {}
             for m in sorted(br, key=lambda m: (m.get("r", 0), m.get("m", 0))):
@@ -253,12 +277,25 @@ def bracket_state(league_id: str, season: int, cur: int, standings: List[str],
                     continue
                 wks = rounds[min(m.get("r", 1), len(rounds)) - 1]
                 sa, sb = sum(pts[a][w] for w in wks), sum(pts[b][w] for w in wks)
-                win, lose = (a, b) if sa >= sb else (b, a)
+                if sa != sb:
+                    win = a if sa > sb else b
+                else:   # a tie: Sleeper's own result, then the better seed (as build_games)
+                    win = m.get("w") if m.get("w") in (a, b) else min((a, b), key=lambda o: seed_rank.get(o, 99))
+                lose = b if win == a else a
                 res[m["m"]] = (win, lose)
                 wins_by[(offset, m["m"], win)] = wins_by.get((offset, m["m"], win), 0) + 1
+                played.append((offset, m["m"], win, lose))
                 if m.get("p"):
                     place[win][offset + m["p"]] += 1
                     place[lose][offset + m["p"] + 1] += 1
+                    sim_place[win], sim_place[lose] = offset + m["p"], offset + m["p"] + 1
+        for offset, mid, win, lose in played:
+            for o, won in ((win, True), (lose, False)):
+                f = sim_place.get(o)
+                if f:
+                    c = cond.setdefault((offset, mid, o, won), [0] * 10)
+                    c[0] += 1
+                    c[f] += 1
 
     # the round being played (or next up): the first whose last week isn't over
     rnd = next((i for i, wks in enumerate(rounds) if wks[-1] >= cur), len(rounds) - 1)
@@ -287,6 +324,8 @@ def bracket_state(league_id: str, season: int, cur: int, standings: List[str],
                             "proj_a": tot_a, "proj_b": tot_b, "p_a": pa})
     seed_of = {o: i + 1 for i, o in enumerate(standings)}
     games = build_games(wb, lb, rounds, known, dist, seed_of, wins_by, n_sims, cur)
+    for g in games.values():
+        g["place_if"] = place_if(cond, 0 if g["kind"] == "W" else 4, g["m"], (g["a"], g["b"]))
     honors = {"champion": None, "runner_up": None, "third": None, "fifth": None}
     for g in games.values():
         if g["state"] != "final":

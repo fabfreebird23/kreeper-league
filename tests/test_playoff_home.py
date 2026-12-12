@@ -109,3 +109,60 @@ def test_nfl_week_is_not_clamped_to_the_regular_season(monkeypatch):
     assert ph.nfl_week() == 16
     monkeypatch.setattr(ph.sleeper, "get_nfl_state", lambda: {"season_type": "off", "week": 1})
     assert ph.nfl_week() == 0
+
+
+# ---- bracket_state: finish chances, and what each result does to them ----
+def _mock_league(monkeypatch, strength):
+    from kreeper import playoffs, sleeper
+    monkeypatch.setattr(playoffs, "_settings", lambda lid: {"start": 14, "round_weeks": [2, 2], "last_regular": 13,
+                                                             "playoff_teams": 4, "slots": []})
+    monkeypatch.setattr(sleeper, "get_rosters", lambda lid: [{"roster_id": i, "owner_id": f"s{i}"} for i in range(1, 9)])
+    monkeypatch.setattr(sleeper, "get_winners_bracket", lambda lid: [])
+    monkeypatch.setattr(sleeper, "get_losers_bracket", lambda lid: [])
+    monkeypatch.setattr(sleeper, "get_players", lambda: {})
+    monkeypatch.setattr(sleeper, "get_matchups", lambda *a, **k: [])
+    monkeypatch.setattr(playoffs, "team_strength", lambda *a, **k: strength)
+
+
+def test_bracket_state_conditional_finishes_follow_each_result(monkeypatch):
+    strength = {f"s{i}": {"mean": 130.0 - 5 * i, "sd": 20.0, "weekly": {}} for i in range(1, 9)}
+    _mock_league(monkeypatch, strength)
+    st8 = ph.bracket_state("fake", 2026, 13, [f"s{i}" for i in range(1, 9)], n_sims=3000)
+    c1 = st8["games"]["c1"]                         # 5 v 8
+    assert (c1["a"], c1["b"]) == ("s5", "s8")
+    s8 = c1["place_if"]["s8"]
+    assert set(s8["win"]) <= {5, 6} and set(s8["lose"]) <= {7, 8}
+    assert abs(sum(s8["win"].values()) - 100) < 1e-6 and abs(sum(s8["lose"].values()) - 100) < 1e-6
+    # the unconditional chances are the mix of the two
+    p = st8["place"]["s8"]
+    assert abs(sum(p.values()) - 100) < 1e-6
+    sf1 = st8["games"]["sf1"]["place_if"]["s1"]
+    assert set(sf1["win"]) <= {1, 2} and set(sf1["lose"]) <= {3, 4}
+
+
+def test_place_if_leaves_out_outcomes_no_simulation_produced():
+    cond = {(4, 1, "a", True): [10, 0, 0, 0, 0, 6, 4, 0, 0, 0]}
+    out = ph.place_if(cond, 4, 1, ("a", "b"))
+    assert out == {"a": {"win": {5: 60.0, 6: 40.0}}}
+
+
+def test_bracket_state_breaks_a_tie_like_build_games(monkeypatch):
+    """Every game ties (each team scores exactly 100 every week). Sleeper
+    lists the worse seed as t1 here, so a "t1 wins ties" simulation would
+    crown the 4 seed; it must crown the better seed, as build_games does,
+    or the finish chances and the cards disagree."""
+    from kreeper import gameday, sleeper
+    flat = {f"s{i}": {"mean": 100.0, "sd": 0.0, "weekly": {}} for i in range(1, 9)}
+    _mock_league(monkeypatch, flat)
+    def two_round(a, b, c, d):
+        return [{"m": 1, "r": 1, "t1": a, "t2": b}, {"m": 2, "r": 1, "t1": c, "t2": d},
+                {"m": 3, "r": 2, "p": 1, "t1_from": {"w": 1}, "t2_from": {"w": 2}},
+                {"m": 4, "r": 2, "p": 3, "t1_from": {"l": 1}, "t2_from": {"l": 2}}]
+    monkeypatch.setattr(sleeper, "get_winners_bracket", lambda lid: two_round(4, 1, 3, 2))
+    monkeypatch.setattr(sleeper, "get_losers_bracket", lambda lid: two_round(8, 5, 7, 6))
+    monkeypatch.setattr(gameday, "load_week", lambda *a: {})
+    monkeypatch.setattr(gameday, "week_complete", lambda g: False)
+    monkeypatch.setattr(gameday, "week_projections", lambda *a: {})
+    st8 = ph.bracket_state("fake", 2026, 14, [f"s{i}" for i in range(1, 9)], n_sims=50)
+    # the better seed wins every tie, so everyone finishes at their seed
+    assert all(st8["place"][f"s{i}"][i] == 100.0 for i in range(1, 9))

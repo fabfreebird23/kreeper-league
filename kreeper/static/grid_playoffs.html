@@ -45,6 +45,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .chip small{font:600 9.5px var(--font-body);letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
 .chip.g{border-color:rgba(240,195,94,.55)}.chip.g small{color:var(--neon-gold)}
 .chip.c{border-color:rgba(90,209,255,.5)}.chip.c small{color:var(--cy)}
+.chip.p{border-color:rgba(185,163,255,.55)}.chip.p small{color:#c9b8ff}
 .hud.tr{right:20px;top:14px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:46%}
 .tk{font:700 10.5px Orbitron,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--ink);cursor:pointer;
   background:var(--hbg);border:1px solid var(--hline);border-radius:8px;padding:7px 10px;white-space:nowrap}
@@ -89,6 +90,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .gcard .pf{margin-top:7px;font:500 12px/1.45 var(--font-body);color:var(--ink)}
 .gcard .pf span{display:inline-block;font:700 9.5px var(--font-body);letter-spacing:.1em;padding:1px 6px;border-radius:4px;margin-right:7px}
 .gcard .pf span.w{background:rgba(127,216,180,.18);color:var(--teal)}.gcard .pf span.l{background:rgba(255,143,163,.16);color:var(--red)}
+.gcard .pf span.o{background:rgba(155,124,255,.2);color:#c9b8ff}
 .gcard .pr{display:flex;gap:6px 14px;margin-top:9px;flex-wrap:wrap;align-items:center}
 .gcard .gp{display:flex;align-items:center}
 .gcard .gp img{width:28px;height:28px;border-radius:50%;border:2px solid #9fdcff;margin-right:-9px;object-fit:cover}
@@ -608,7 +610,7 @@ function gameCard(el){
         h += `<div class="tm${S[n].me ? ' me' : ''}${n > 4 ? ' cons' : ''}">${img(n)}<div><b>${n} · ${S[n].name}${S[n].me ? ' (you)' : ''}</b><small>${S[n].rec}</small></div><div class="s${lead ? ' lead' : ''}">${s}<small>${g.unit || ''}</small></div></div>`; });
       h += `<div class="pj">${g.pj}</div>`; }
     else { h += `<div class="pr">` + g.from.map(gr => `<span class="gp">${gr.map(n => img(n)).join('')}<i>${groupTxt(gr)}</i></span>`).join('<span class="vs">vs</span>') + `</div><div class="pj">${g.fromTxt}</div>`; }
-    h += g.stakes.map(([k, txt]) => `<div class="pf"><span class="${k}">${k === 'w' ? 'WIN' : 'LOSE'}</span>${txt}</div>`).join('');
+    h += g.stakes.map(([k, txt]) => `<div class="pf"><span class="${k}">${k === 'w' ? 'WIN' : k === 'l' ? 'LOSE' : 'LOTTERY'}</span>${txt}</div>`).join('');
     el.innerHTML = h; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
     el.querySelector('.x').onclick = () => el.classList.remove('show'); };
 }

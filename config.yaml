@@ -47,14 +47,25 @@ mock_draft_rookie_factor: 0.4
 
 # Draft-order lottery. Next season's draft ORDER (not selection order: rank 1
 # in the lottery drafts 1st, rank N drafts last) is set by one combined
-# weighted draw across all num_teams teams. The odds run off the final
-# REGULAR-SEASON standings, worst to first: the worst record (who also buys
-# the draft-night meal) gets weights[0], the best record the last weight.
-# Ties on record go to points for. The playoffs and the consolation bracket
-# don't touch the lottery; the consolation bracket plays only for the FAAB
-# pot. `weights` has one entry per team, HIGHEST-first.
+# weighted draw across all num_teams teams. The odds run off each team's
+# FINAL PLAYOFF FINISH (1st-4th from the title bracket, 5th-8th from the
+# consolation bracket), and lock once both brackets' last games are final.
+#   * `weights` has one entry per team, HIGHEST-first: lottery rank 1 gets
+#     weights[0].
+#   * `finish_order` says which overall finish takes each lottery rank, by
+#     the season being played (the latest season <= this one applies):
+#       - through 2025: 5,6,7,8,1,2,3,4 (consolation teams first, the best
+#         finisher of each group getting that group's better odds);
+#       - 2026 on ("The Chase sucks" motion, 2026 draft minutes): reseeded
+#         8 to 1, so 8th overall (the loser of the 7th-place game) gets the
+#         best odds and the champion the worst.
+#   The draft-night meal is separate: the REGULAR-SEASON last-place team
+#   picks and pays for it.
 lottery:
   weights: [25, 22, 19, 14, 10, 6, 3, 1]
+  finish_order:
+    2025: [5, 6, 7, 8, 1, 2, 3, 4]
+    2026: [8, 7, 6, 5, 4, 3, 2, 1]
 
 # Year-end payouts (house rules — 2026 vote, see the Rules page). Two
 # separate pots:

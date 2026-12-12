@@ -18,16 +18,21 @@ def _league_settings(playoff_week_start=13, playoff_round_type=0):
     return {"settings": {"playoff_week_start": playoff_week_start, "playoff_round_type": playoff_round_type}}
 
 
-def _bracket_2round(r1, r2_p1, r2_p3):
-    """A 2-round, 4-team bracket. Each arg is (t1, t2) roster_ids — no w/l
-    fields, since placements are now resolved from real scores, not from
-    the bracket API's own (potentially stale) winner/loser labels."""
-    return [
+def _bracket_2round(r1, r2_p1, r2_p3, final=True):
+    """A 2-round, 4-team bracket. Each arg is (t1, t2) roster_ids. With
+    `final`, Sleeper has marked the placement games played: `w` is set, but
+    deliberately to t1 every time, since winners come from real scores and
+    only the presence of `w` (the game is over) is read."""
+    out = [
         {"m": 1, "r": 1, "t1": r1[0][0], "t2": r1[0][1]},
         {"m": 2, "r": 1, "t1": r1[1][0], "t2": r1[1][1]},
         {"p": 1, "m": 3, "r": 2, "t1": r2_p1[0], "t2": r2_p1[1]},
         {"p": 3, "m": 4, "r": 2, "t1": r2_p3[0], "t2": r2_p3[1]},
     ]
+    if final:
+        for g in out:
+            g["w"], g["l"] = g["t1"], g["t2"]
+    return out
 
 
 def _matchups_fn(week_scores):
@@ -130,7 +135,134 @@ def test_bracket_placements_ignore_bracket_api_and_use_real_scores():
     assert placements == {1: 1, 2: 3, 3: 4, 4: 2}
 
 
-# --------------------------------------------------------------------- live_projection
+# ------------------------------------------------------ playoff finish -> odds
+W8 = [25, 22, 19, 14, 10, 6, 3, 1]
+
+# roster_id -> owner, this league's real 2025 role mapping
+R2O_2025 = {1: "jared", 2: "chase", 3: "brandon", 4: "ned",
+            5: "mike", 6: "heath", 7: "branigan", 8: "tanner"}
+# Championship: round1 chase v mike, tanner v jared; consolation: heath v
+# brandon, ned v branigan, matching the REAL 2025 schedule.
+WB_2025 = dict(r1=[(2, 5), (8, 1)], r2_p1=(5, 8), r2_p3=(2, 1))
+LB_2025 = dict(r1=[(6, 3), (4, 7)], r2_p1=(7, 3), r2_p3=(6, 4))
+# round1 winners = mike, tanner, brandon, branigan; round2: tanner beats mike,
+# jared beats chase, brandon beats branigan, heath beats ned (narrowly).
+# Weeks 14/16 are zero so each two-week round is decided by weeks 13/15.
+SCORES_2025 = {
+    13: {1: 10, 2: 10, 3: 20, 4: 10, 5: 15, 6: 8, 7: 14, 8: 18},
+    14: {i: 0 for i in range(1, 9)},
+    15: {1: 20, 2: 10, 3: 30, 4: 14, 5: 12, 6: 15, 7: 20, 8: 16},
+    16: {i: 0 for i in range(1, 9)},
+}
+
+
+def _tiers_2025(season, wb_final=True, lb_final=True):
+    with patch("kreeper.sleeper.get_rosters", return_value=_rosters(R2O_2025)), \
+         patch("kreeper.sleeper.get_winners_bracket", return_value=_bracket_2round(**WB_2025, final=wb_final)), \
+         patch("kreeper.sleeper.get_losers_bracket", return_value=_bracket_2round(**LB_2025, final=lb_final)), \
+         patch("kreeper.sleeper.get_league", return_value=_league_settings(playoff_week_start=13, playoff_round_type=2)), \
+         patch("kreeper.sleeper.get_matchups", side_effect=_matchups_fn(SCORES_2025)), \
+         patch("kreeper.config.lottery_weights", return_value=W8):
+        return lottery.final_tiers("fake", season=season)
+
+
+def test_final_tiers_matches_2025_kreeper_league_result():
+    """The real, human-confirmed 2025 lottery order under the rule in force
+    then (5,6,7,8,1,2,3,4: consolation teams first, best finisher of each
+    group first). Also the regression test for the real Sleeper bug: its
+    bracket API had the wrong winner recorded for both round-1 consolation
+    games, so winners must come from real per-round points. The fixture's
+    `w` fields all name t1, which is wrong for several games here."""
+    tiers = _tiers_2025(2025)
+    expected = {  # owner -> (rank, weight)
+        "brandon": (1, 25), "branigan": (2, 22), "heath": (3, 19), "ned": (4, 14),
+        "tanner": (5, 10), "mike": (6, 6), "jared": (7, 3), "chase": (8, 1),
+    }
+    for owner, (rank, weight) in expected.items():
+        assert tiers[owner]["rank"] == rank, (owner, tiers[owner])
+        assert tiers[owner]["weight"] == weight, (owner, tiers[owner])
+    assert all(tiers[o]["tier"] == "consolation" for o in ("brandon", "branigan", "heath", "ned"))
+    assert all(tiers[o]["tier"] == "championship" for o in ("tanner", "mike", "jared", "chase"))
+
+
+def test_2026_rule_runs_straight_off_playoff_finish_8_to_1():
+    """The same 2025 brackets under the 2026 rule: 8th overall (ned, the
+    loser of the 7th-place game) gets the most balls, the champion the
+    fewest, in strict finish order."""
+    tiers = _tiers_2025(2026)
+    finish = {o: t["finish"] for o, t in tiers.items()}
+    assert finish == {"tanner": 1, "mike": 2, "jared": 3, "chase": 4,
+                      "brandon": 5, "branigan": 6, "heath": 7, "ned": 8}
+    weight = {o: t["weight"] for o, t in tiers.items()}
+    assert weight == {"ned": 25, "heath": 22, "branigan": 19, "brandon": 14,
+                      "chase": 10, "jared": 6, "mike": 3, "tanner": 1}
+    assert tiers["ned"]["rank"] == 1 and tiers["tanner"]["rank"] == 8
+
+
+def test_finish_order_is_chosen_by_season():
+    from kreeper import config
+    assert config.lottery_finish_order(2024) == [5, 6, 7, 8, 1, 2, 3, 4]
+    assert config.lottery_finish_order(2025) == [5, 6, 7, 8, 1, 2, 3, 4]
+    assert config.lottery_finish_order(2026) == [8, 7, 6, 5, 4, 3, 2, 1]
+    assert config.lottery_finish_order(2030) == [8, 7, 6, 5, 4, 3, 2, 1]
+
+
+def test_odds_do_not_lock_until_both_brackets_are_final_per_sleeper():
+    """Week 17 still being played: the scores exist (and even differ), but
+    Sleeper hasn't marked the placement games, so the odds stay projected."""
+    assert _tiers_2025(2026, wb_final=False, lb_final=True) is None
+    assert _tiers_2025(2026, wb_final=True, lb_final=False) is None
+    assert _tiers_2025(2026, wb_final=True, lb_final=True) is not None
+
+
+def test_final_tiers_returns_none_when_brackets_are_empty():
+    with patch("kreeper.sleeper.get_rosters", return_value=_rosters({1: "A"})), \
+         patch("kreeper.sleeper.get_winners_bracket", return_value=[]), \
+         patch("kreeper.sleeper.get_losers_bracket", return_value=[]):
+        assert lottery.final_tiers("fake") is None
+
+
+def test_weight_count_mismatch_raises():
+    with patch("kreeper.config.lottery_weights", return_value=[3, 2, 1]):
+        try:
+            lottery.weight_by_finish(2026)
+            assert False, "expected a ValueError for a weights/finish-order mismatch"
+        except ValueError:
+            pass
+
+
+def test_projected_odds_are_the_finish_weighted_ball_share():
+    place = {"cons": {5: 50.0, 6: 0, 7: 25.0, 8: 25.0},
+             "champ": {1: 100.0}}
+    with patch("kreeper.config.lottery_weights", return_value=W8):
+        proj = lottery.project_from_finishes(place, season=2026)
+    # 0.5*14 + 0.25*22 + 0.25*25 = 18.75 balls of 100
+    assert abs(proj["cons"]["pick1"] - 18.75) < 1e-9
+    assert abs(proj["cons"]["exp_weight"] - 18.75) < 1e-9
+    assert proj["cons"]["likely_finish"] == 5 and proj["cons"]["likely_rank"] == 4
+    assert proj["cons"]["by_rank"][1] == 25.0 and not proj["cons"]["locked"]
+    assert proj["champ"]["pick1"] == 1.0 and proj["champ"]["locked"] and proj["champ"]["likely_rank"] == 8
+
+
+def test_projected_odds_sum_to_one_hundred_across_the_league():
+    finishes = list(range(1, 9))
+    place = {f"t{i}": {f: (100.0 if f == p else 0.0) for f in finishes} for i, p in enumerate(finishes)}
+    place["t0"] = {1: 50.0, 8: 50.0}
+    place["t7"] = {1: 50.0, 8: 50.0}
+    with patch("kreeper.config.lottery_weights", return_value=W8):
+        proj = lottery.project_from_finishes(place, season=2026)
+    assert abs(sum(r["pick1"] for r in proj.values()) - 100.0) < 1e-9
+    assert proj["t0"]["pick1"] == proj["t7"]["pick1"] == 13.0
+
+
+def test_losing_a_consolation_game_improves_2026_odds():
+    with patch("kreeper.config.lottery_weights", return_value=W8):
+        win = lottery.project_from_finishes({"x": {5: 60.0, 6: 40.0}}, season=2026)["x"]["pick1"]
+        lose = lottery.project_from_finishes({"x": {7: 60.0, 8: 40.0}}, season=2026)["x"]["pick1"]
+    assert lose > win
+
+
+# --------------------------------------------------- pre-bracket projections
 def test_live_projection_returns_none_when_season_not_started():
     rosters = _rosters({1: "A", 2: "B"})
     for r in rosters:
@@ -139,74 +271,25 @@ def test_live_projection_returns_none_when_season_not_started():
         assert lottery.live_projection("fake", playoff_teams=1) is None
 
 
-def test_live_projection_worst_record_gets_highest_projected_weight():
-    rosters = [
-        {"roster_id": 1, "owner_id": "worst", "settings": {"wins": 0, "losses": 6, "fpts": 500, "fpts_decimal": 0}},
-        {"roster_id": 2, "owner_id": "best", "settings": {"wins": 6, "losses": 0, "fpts": 900, "fpts_decimal": 0}},
-    ]
+def test_live_projection_worst_record_projects_the_most_balls():
+    rows = [("mike", 9, 3, 1884), ("brandon", 8, 4, 2052), ("chase", 8, 4, 2043), ("jared", 8, 4, 1873),
+            ("tanner", 5, 7, 1830), ("heath", 5, 7, 1647), ("branigan", 4, 8, 1639), ("ned", 1, 11, 1294)]
+    rosters = [{"roster_id": i + 1, "owner_id": o, "settings": {"wins": w, "losses": l, "fpts": pf, "fpts_decimal": 0}}
+               for i, (o, w, l, pf) in enumerate(rows)]
     with patch("kreeper.sleeper.get_rosters", return_value=rosters), \
-         patch("kreeper.config.lottery_weights", return_value=[10, 1]):
-        rows = lottery.live_projection("fake", playoff_teams=1)
-    by_owner = {r["owner"]: r for r in rows}
-    assert by_owner["worst"]["proj_weight"] > by_owner["best"]["proj_weight"]
+         patch("kreeper.config.lottery_weights", return_value=W8):
+        proj = lottery.live_projection("fake", season=2026)
+    by = {r["owner"]: r["proj_weight"] for r in proj}
+    assert max(by, key=by.get) == "ned" and min(by, key=by.get) == "mike"
+    assert by["ned"] > by["tanner"] > by["jared"]
 
 
-def test_projection_favors_weakest_of_the_projected_consolation_group():
-    """Under the 2026 inverted rule, WINNING your bracket costs you odds — so
-    within the projected consolation four, the weakest team (most likely to
-    finish last in that bracket, and most likely to be in it at all) should
-    project a HIGHER expected weight than the team closest to the playoff
-    cutoff. This is the exact mirror of the pre-2026 expectation, and still
-    guards the underlying modeling: the projection must account for WHERE in
-    the bracket a team is likely to finish, not just flat-average the group's
-    weights."""
+def test_preseason_projection_favors_the_weakest_team_under_the_2026_rule():
+    """Under 8-to-1, losing your way to 8th is best, so the weakest of the
+    projected consolation four projects more balls than the team nearest
+    the cutoff (the likeliest to win the 5th-place game)."""
     power = {"weakest": 1.0, "b": 5.0, "c": 9.0, "closest_to_cutoff": 13.0,
              "e": 20.0, "f": 25.0, "g": 30.0, "h": 35.0}
-    with patch("kreeper.config.lottery_weights", return_value=[25, 22, 19, 14, 10, 6, 3, 1]):
-        rows = lottery.preseason_projection(power, playoff_teams=4)
-    by_owner = {r["owner"]: r for r in rows}
-    assert by_owner["weakest"]["proj_weight"] > by_owner["closest_to_cutoff"]["proj_weight"]
-
-
-# ------------------------------------------------- regular-season standings odds
-def _standing_rosters(rows):
-    """rows: [(owner, wins, losses, points_for)]"""
-    return [{"roster_id": i + 1, "owner_id": o, "settings": {"wins": w, "losses": l, "fpts": pf, "fpts_decimal": 0}}
-            for i, (o, w, l, pf) in enumerate(rows)]
-
-
-KREEPER_2026 = [("mike", 9, 3, 1884), ("brandon", 8, 4, 2052), ("chase", 8, 4, 2043), ("jared", 8, 4, 1873),
-                ("tanner", 5, 7, 1830), ("heath", 5, 7, 1647), ("branigan", 4, 8, 1639), ("ned", 1, 11, 1294)]
-
-
-def test_odds_run_worst_record_to_first_with_points_as_tiebreak():
-    with patch("kreeper.sleeper.get_rosters", return_value=_standing_rosters(KREEPER_2026)), \
-         patch("kreeper.config.lottery_weights", return_value=[25, 22, 19, 14, 10, 6, 3, 1]):
-        tiers = lottery.standings_tiers("fake")
-    weight = {o: v["weight"] for o, v in tiers.items()}
-    assert weight == {"ned": 25, "branigan": 22, "heath": 19, "tanner": 14,
-                      "jared": 10, "chase": 6, "brandon": 3, "mike": 1}
-    assert tiers["mike"]["standing"] == 1 and tiers["ned"]["standing"] == 8
-
-
-def test_final_tiers_waits_for_the_regular_season_to_finish():
-    rows = [(o, w, l - 1, pf) for o, w, l, pf in KREEPER_2026]      # one game short
-    league = {"settings": {"playoff_week_start": 13}}   # 12-game regular season
-    with patch("kreeper.sleeper.get_rosters", return_value=_standing_rosters(rows)), \
-         patch("kreeper.sleeper.get_league", return_value=league), \
-         patch("kreeper.config.lottery_weights", return_value=[25, 22, 19, 14, 10, 6, 3, 1]):
-        assert lottery.final_tiers("fake") is None
-    with patch("kreeper.sleeper.get_rosters", return_value=_standing_rosters(KREEPER_2026)), \
-         patch("kreeper.sleeper.get_league", return_value=league), \
-         patch("kreeper.config.lottery_weights", return_value=[25, 22, 19, 14, 10, 6, 3, 1]):
-        assert lottery.final_tiers("fake")["ned"]["weight"] == 25
-
-
-def test_weight_count_mismatch_raises():
-    with patch("kreeper.sleeper.get_rosters", return_value=_standing_rosters(KREEPER_2026)), \
-         patch("kreeper.config.lottery_weights", return_value=[3, 2, 1]):
-        try:
-            lottery.standings_tiers("fake")
-            assert False, "expected a ValueError for a weights/team-count mismatch"
-        except ValueError:
-            pass
+    rows = lottery.preseason_projection(power, playoff_teams=4, weights=W8, season=2026)
+    by = {r["owner"]: r for r in rows}
+    assert by["weakest"]["proj_weight"] > by["closest_to_cutoff"]["proj_weight"]

@@ -2485,7 +2485,7 @@ def _render_grid_hero() -> None:
 # From the last regular-season week through the final, Home leads with both
 # brackets: the 3D Bracket Grid (kreeper/static/grid_playoffs.html), your
 # game as a face-off, the round's games leg by leg and what's still to come,
-# what every finish is worth (the entry pot, the FAAB pot, the locked draft
+# what every finish is worth (the entry pot, the FAAB pot, the projected draft
 # lottery), and the honors. The numbers come from kreeper/playoff_home.py.
 # Preview any time with ?playoffs=1 (and ?po_week=N to pretend it's week N);
 # ?playoffs=0 turns it off.
@@ -2520,6 +2520,7 @@ _PO_CSS = """<style>
 .kpo .pos-st b{color:var(--gold)}
 .kpo .pos-st u{display:inline-block;text-decoration:none;font:700 10.5px var(--font-body);letter-spacing:.1em;padding:1px 7px;border-radius:4px;margin-right:8px}
 .kpo .pos-st u.w{background:rgba(127,216,180,.16);color:var(--teal)}.kpo .pos-st u.l{background:rgba(255,143,163,.15);color:#ff8fa3}
+.kpo .pos-st u.o{background:rgba(155,124,255,.18);color:#c9b8ff}.kpo .pos-st:has(u.o) b{color:#e4dbff}
 .kpo .pocs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,470px),1fr));gap:12px;margin:4px 0 8px}
 .kpo .pocs.sm{grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
 .kpo .pocs-h{font:600 11px var(--font-body);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:18px 0 6px}
@@ -2563,7 +2564,7 @@ _PO_CSS = """<style>
 .kpo .pvs{font:600 12px var(--font-display);font-style:normal;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
 .kpo .pnote{font:500 12px var(--font-body);color:var(--muted)}
 .kpo .pold{display:grid;gap:6px;margin:4px 0 10px}
-.kpo .pol{display:grid;grid-template-columns:210px 190px minmax(0,1fr);gap:12px;align-items:center;background:var(--panel);
+.kpo .pol{display:grid;grid-template-columns:210px 190px 92px minmax(0,1fr);gap:12px;align-items:center;background:var(--panel);
  border:1px solid var(--line);border-left:3px solid var(--royal-hi);border-radius:12px;padding:8px 14px}
 .kpo .pol.gold{border-left-color:var(--gold)}.kpo .pol.pk{border-left-color:var(--pk)}.kpo .pol.z{border-left-color:var(--panel2)}
 .kpo .pol .lp b{display:block;font:600 16px var(--font-display);text-transform:uppercase;color:var(--ink);letter-spacing:.03em}
@@ -2573,6 +2574,9 @@ _PO_CSS = """<style>
 .kpo .pol .lc b{font:600 18px var(--font-display);color:var(--ink)}
 .kpo .pol.z .lc b{color:var(--dim)}
 .kpo .pol .lw{display:flex;flex-wrap:wrap;gap:6px}
+.kpo .pol.th{background:none;border:0;padding:0 14px 0 17px;font:600 10px var(--font-body);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.kpo .pol .ll b{font:600 18px var(--font-display);color:#c9b8ff}.kpo .pol .ll b i{font:500 12px var(--font-body);font-style:normal;color:#a99bd6}
+.kpo .pol.z .ll b{color:#c9b8ff}
 .kpo .who{flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;padding:2px 9px 2px 2px;border-radius:99px;background:var(--panel2);
  font:600 12.5px var(--font-body);font-style:normal;color:var(--ink)}
 .kpo .who i.pof{width:24px;height:24px;box-shadow:none}.kpo .who em{font-style:normal;color:#9fdcff}
@@ -2595,6 +2599,18 @@ _PO_CSS = """<style>
 .kpo .bar{flex:1;height:6px;border-radius:3px;background:var(--panel2);overflow:hidden}.kpo .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--royal),var(--royal-hi))}
 .kpo .ptr.me .bar i{background:linear-gradient(90deg,#8a7238,var(--gold))}
 .kpo .pk1{text-align:right;font:600 15px var(--font-display)}
+.kpo .potab.lot .ptr{grid-template-columns:44px minmax(0,1.2fr) 128px minmax(230px,1.7fr) 92px 104px}
+.kpo .lst{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}
+.kpo .lst i{height:24px;border-radius:4px;display:flex;align-items:center;justify-content:center;font:600 10.5px var(--font-body);font-style:normal;
+ color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.75);background:rgba(124,96,230,calc(var(--a,0) * .85));box-shadow:inset 0 0 0 1px rgba(155,124,255,.2)}
+.kpo .ptr.me .lst i{box-shadow:inset 0 0 0 1px rgba(212,177,94,.3)}
+.kpo .ptr.me .lst i.on{background:rgba(176,140,58,calc(var(--a,0) * .85))}
+.kpo .lst.hd s{text-decoration:none;text-align:center;font:600 10px var(--font-body);letter-spacing:.02em;color:var(--muted);text-transform:none}
+.kpo .lst.hd s small{display:block;font:500 9.5px var(--font-body);color:#a99bd6}
+.kpo .lk{line-height:1.2}.kpo .lk b{display:block;font:600 15px var(--font-display)}.kpo .lk small{font:500 11px var(--font-body);color:var(--muted)}
+.kpo .pk1 b{display:block;font:600 19px var(--font-display);color:#c9b8ff}.kpo .ptr.me .pk1 b{color:var(--gold)}
+.kpo .pk1 .bar{display:block;height:4px;margin:4px 0 0 auto;max-width:90px}
+.kpo .potab.lot .bar i{background:linear-gradient(90deg,#5b44c4,#b9a3ff)}.kpo .potab.lot .ptr.me .bar i{background:linear-gradient(90deg,#8a7238,var(--gold))}
 .kpo .pfoot{font:500 12.5px/1.6 var(--font-body);color:var(--muted);margin:8px 2px 0}
 .kpo .pfoot.notes{margin-top:22px;padding-top:12px;border-top:1px solid var(--line)}
 .kpo .pohs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin:4px 0 8px}
@@ -2616,10 +2632,13 @@ _PO_CSS = """<style>
  .kpo .pmy-s small,.kpo .pmy-m em,.kpo .pmy-m small{font-size:11px}
  .kpo .por{grid-template-columns:30px minmax(0,1fr) 58px 36px}.kpo .por .plg{display:none}.kpo .por i.pof{width:30px;height:30px}
  .kpo .pol{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:8px 12px}.kpo .pol .lw{grid-column:1/-1}
- .kpo .ptr{grid-template-columns:26px minmax(0,1fr) 44px 48px;padding:7px 10px;gap:4px 8px}
- .kpo .ptr>div:nth-child(3){grid-column:2/-1;grid-row:2}
- .kpo .ptr .bl .bar{display:none}
- .kpo .ptr.th b:nth-child(3){display:none}
+ .kpo .pol.th{display:none}
+ .kpo .pol .ll{grid-column:1/-1;display:flex;align-items:baseline;gap:8px}.kpo .pol .ll b{font-size:15px}
+ .kpo .potab.lot .ptr{grid-template-columns:22px minmax(0,1fr) 62px 54px;padding:8px 10px;gap:6px 8px}
+ .kpo .potab.lot .ptr>div:nth-child(3),.kpo .potab.lot .ptr.th b:nth-child(3){display:none}
+ .kpo .potab.lot .ptr>.lst{grid-column:2/-1;grid-row:2}
+ .kpo .lst i{height:22px;font-size:10px}
+ .kpo .potab.lot .ptr.th b:first-child{visibility:hidden}.kpo .lk .lkp{display:none}
  .kpo .who{font-size:12px}
 }
 </style>"""
@@ -2704,8 +2723,70 @@ def _po_ctx(state: dict, me) -> dict:
     can3 = [third] if third else [o for o in state["winners"] if place.get(o, {}).get(3, 0) > 0] or state["winners"]
     refunds = [money["spent"].get(o, 0) for o in can3] or [0]
     rest = (max(0, money["pot"] - max(refunds)), max(0, money["pot"] - min(refunds)))
+    lot, locked, wbf = {}, None, {}
+    try:  # the lottery is a bonus: never take the playoff Home down over it
+        wbf = lottery.weight_by_finish(SEASON)
+        locked = lottery.final_tiers(LEAGUE["sleeper_league_id"], season=SEASON)
+        src = {o: {t["finish"]: 100.0} for o, t in locked.items()} if locked else place
+        lot = lottery.project_from_finishes(src, season=SEASON)
+    except Exception:  # noqa: BLE001
+        lot, locked = {}, None
     return {"state": state, "me": me, "money": money, "games": games, "seed_of": seed_of, "place": place,
-            "rest": rest, "r2": state["rounds"][-1], "r1": state["rounds"][0]}
+            "rest": rest, "r2": state["rounds"][-1], "r1": state["rounds"][0],
+            "lot": lot, "lot_locked": bool(locked), "wbf": wbf}
+
+
+def _po_lpct(v) -> str:
+    """A #1-pick chance: one decimal under 10%, whole numbers above."""
+    if v is None:
+        return "&ndash;"
+    return (f"{v:.1f}".rstrip("0").rstrip(".") if v < 10 else f"{v:.0f}") + "%"
+
+
+def _po_balls(cx, finish: int) -> str:
+    w = cx["wbf"].get(finish)
+    return "" if w is None else f"{w:g} ball{'' if w == 1 else 's'}"
+
+
+def _po_pick1_if(cx, g, o):
+    """(#1-pick % if o wins this game, if o loses), None for an outcome the
+    simulations never produced."""
+    row = (g.get("place_if") or {}).get(o) or {}
+    out = []
+    for k in ("win", "lose"):
+        try:
+            out.append(lottery.project_from_finishes({o: row[k]}, season=SEASON)[o]["pick1"] if row.get(k) else None)
+        except Exception:  # noqa: BLE001
+            out.append(None)
+    return tuple(out)
+
+
+def _po_lot_stake(cx, g, viewer=None):
+    """("o", html): what this game does to each side's #1-pick odds, or
+    None when there's nothing to say."""
+    if not cx["lot"]:
+        return None
+    teams = sorted((o for o in (g["a"], g["b"]) if o), key=lambda o: o != viewer)   # you first
+    if not teams:
+        return None
+    nm = lambda o: _po_name(o, viewer)  # noqa: E731
+    parts = []
+    if g["state"] == "final":
+        for o in teams:
+            r = cx["lot"].get(o)
+            if r:
+                parts.append(f'{nm(o)} <b>{_po_lpct(r["pick1"])}</b>' + ("" if r["locked"] else " now"))
+        if not parts:
+            return None
+        return ("o", "#1-pick odds &middot; " + " &middot; ".join(parts))
+    for o in teams:
+        w, l = _po_pick1_if(cx, g, o)
+        if w is None and l is None:
+            continue
+        parts.append(f'{nm(o)} <b>{_po_lpct(w)}</b> with a win, <b>{_po_lpct(l)}</b> with a loss')
+    if not parts:
+        return None
+    return ("o", "#1-pick odds &middot; " + " &middot; ".join(parts))
 
 
 def _po_rest(cx) -> str:
@@ -2736,28 +2817,38 @@ def _po_stakes(cx, g, viewer=None) -> list:
                f"<b>{_po_d(m['second'])}</b> to the runner-up")
         lose = f"the 3rd-place game: win it and get your own FAAB back &middot; {refund}"
     elif key in ("c1", "c2"):
-        win = f"the 5th-place game ({wk2}) for the FAAB pot &middot; <b>{_po_d(m['pot'])}</b> less 3rd place's refund"
-        lose = f"the 7th-place game ({wk2}) &middot; no money on it"
+        win = (f"the 5th-place game ({wk2}) for the FAAB pot &middot; <b>{_po_d(m['pot'])}</b> less 3rd place's "
+               f"refund, but fewer lottery balls ({_po_balls(cx, 5)} for 5th, {_po_balls(cx, 6)} for 6th)")
+        lose = (f"the 7th-place game ({wk2}) &middot; no money, but more lottery balls "
+                f"({_po_balls(cx, 7)} for 7th, {_po_balls(cx, 8)} for 8th)")
     elif key == "final":
-        win, lose = f"champion &middot; <b>{_po_d(m['champ'])}</b>", f"runner-up &middot; <b>{_po_d(m['second'])}</b> (doubles the buy-in)"
+        win = f"champion &middot; <b>{_po_d(m['champ'])}</b> &middot; {_po_balls(cx, 1)}"
+        lose = f"runner-up &middot; <b>{_po_d(m['second'])}</b> (doubles the buy-in) &middot; {_po_balls(cx, 2)}"
     elif key == "third":
         own = (" &middot; " + ", ".join(f'{nm(o)} <b>{_po_d(m["spent"].get(o, 0))}</b>' for o in teams)) if teams else ""
-        win, lose = f"3rd place &middot; gets back exactly their own FAAB spend{own}", "4th place &middot; no money"
+        win = f"3rd place &middot; gets back exactly their own FAAB spend{own} &middot; {_po_balls(cx, 3)}"
+        lose = f"4th place &middot; no money &middot; {_po_balls(cx, 4)}"
     elif key == "fifth":
-        win = f"5th place &middot; the rest of the <b>{_po_d(m['pot'])}</b> FAAB pot after 3rd's refund ({_po_rest(cx)})"
-        lose = "6th place &middot; no money"
+        win = (f"5th place &middot; the rest of the <b>{_po_d(m['pot'])}</b> FAAB pot after 3rd's refund "
+               f"({_po_rest(cx)}) &middot; {_po_balls(cx, 5)}")
+        lose = f"6th place &middot; no money, but more balls &middot; {_po_balls(cx, 6)}"
     elif key == "seventh":
-        win, lose = "7th place &middot; no money", "8th place &middot; no money"
+        win = f"7th place &middot; no money &middot; {_po_balls(cx, 7)}"
+        lose = f"8th place &middot; no money, but the most lottery balls &middot; {_po_balls(cx, 8)}"
     else:
         return []
+    lot = _po_lot_stake(cx, g, viewer)
     if g["state"] == "final" and g["winner"]:
-        return [("w", f'<b>{_first(g["winner"])}</b> &middot; {win}'),
-                ("l", f'<b>{_first(g["loser"])}</b> &middot; {lose}')]
-    return [("w", win), ("l", lose)]
+        out = [("w", f'<b>{_first(g["winner"])}</b> &middot; {win}'),
+               ("l", f'<b>{_first(g["loser"])}</b> &middot; {lose}')]
+    else:
+        out = [("w", win), ("l", lose)]
+    return out + ([lot] if lot else [])
 
 
 def _po_stake_html(cx, g, viewer=None) -> str:
     lab = {"w": "WIN", "l": "LOSE"} if g["state"] != "final" else {"w": "WON", "l": "LOST"}
+    lab["o"] = "LOTTERY"
     return "".join(f'<div class="pos-st"><u class="{k}">{lab[k]}</u>{t}</div>' for k, t in _po_stakes(cx, g, viewer))
 
 
@@ -2936,46 +3027,73 @@ def _po_ladder(cx) -> str:
              (6, "6th place", "lost the 5th-place game", "&mdash;", "nothing", "z"),
              (7, "7th place", "won the 7th-place game", "&mdash;", "nothing", "z"),
              (8, "8th place", "lost the 7th-place game", "&mdash;", "nothing", "z")]
+    total = sum(cx["wbf"].values()) or 1
+
+    def lot(n):
+        w = cx["wbf"].get(n)
+        if w is None:
+            return '<div class="ll"></div>'
+        return (f'<div class="ll"><b>{w:g}<i> ball{"" if w == 1 else "s"}</i></b>'
+                f'<small>{_po_lpct(100 * w / total)} at #1</small></div>')
     rows = "".join(f'<div class="pol {c}"><div class="lp"><b><i>{n}</i>{lab}</b><small>{sub}</small></div>'
-                   f'<div class="lc"><b>{val}</b><small>{note}</small></div><div class="lw">{chips(n)}</div></div>'
+                   f'<div class="lc"><b>{val}</b><small>{note}</small></div>{lot(n)}<div class="lw">{chips(n)}</div></div>'
                    for n, lab, sub, val, note, c in worth)
-    return f'<div class="pold">{rows}</div>'
+    head = ('<div class="pol th"><div>Finish</div><div>Money</div><div>Lottery</div><div>Chance of each finish</div></div>'
+            if cx["wbf"] else "")
+    return f'<div class="pold">{head}{rows}</div>'
 
 
 def _po_lottery(cx) -> str:
-    me, place, st8 = cx["me"], cx["place"], cx["state"]
-    try:
-        tiers = lottery.standings_tiers(LEAGUE["sleeper_league_id"])
-    except Exception:  # noqa: BLE001 — the lottery table is a bonus
+    """Next year's draft lottery off the playoff finishes: each team's chance
+    at every lottery slot, its most likely slot and its #1-pick odds; the
+    locked odds once both brackets are final."""
+    me, place, st8, lot, wbf = cx["me"], cx["place"], cx["state"], cx["lot"], cx["wbf"]
+    if not lot or not wbf:
         return ""
-    if not tiers:
-        return ""
-    total = sum(t["weight"] for t in tiers.values()) or 1
-    top = max(t["weight"] for t in tiers.values()) or 1
+    locked = cx["lot_locked"]
+    n = len(wbf)
+    fin_of_rank = {i + 1: f for i, f in enumerate(sorted(wbf, key=lambda f: -wbf[f]))}
+    top = max(r["pick1"] for r in lot.values()) or 1
 
     def status(o):
         p = place.get(o, {})
-        if st8["status"] == "complete":
-            fin = max(range(1, 9), key=lambda k: p.get(k, 0))
-            return "z", f"finished {fin}{'st' if fin == 1 else 'nd' if fin == 2 else 'rd' if fin == 3 else 'th'}"
+        if locked or st8["status"] == "complete":
+            return "z", f"finished {_ordinal(lot[o]['likely_finish'])}"
         if o in st8["winners"]:
             return ("title", "title alive") if p.get(1, 0) > 0 else ("title", "playing for 3rd")
         return ("cons", "FAAB pot alive") if p.get(5, 0) > 0 else ("z", "playing for 7th")
+
+    def strip(r):
+        cells = []
+        for k in range(1, n + 1):
+            v = r["by_rank"].get(k, 0.0)
+            a = 0 if v < .5 else .18 + .82 * v / 100
+            cells.append(f'<i class="{"on" if v >= .5 else ""}" style="--a:{a:.2f}" '
+                         f'title="{_ordinal(fin_of_rank[k])} place, {wbf[fin_of_rank[k]]:g} balls: {_po_pct(v)}%">'
+                         f'{_po_pct(v) if v >= .5 else ""}</i>')
+        return '<div class="lst">' + "".join(cells) + "</div>"
     trs = []
-    for o, t in sorted(tiers.items(), key=lambda kv: (-kv[1]["weight"], kv[1]["rank"])):
+    for o, r in sorted(lot.items(), key=lambda kv: (-kv[1]["pick1"], cx["seed_of"].get(kv[0], 99))):
         cls, lab = status(o)
+        likely = (f'<b>{_ordinal(r["likely_finish"])}</b><small>{_po_balls(cx, r["likely_finish"])}'
+                  + ("" if r["locked"] else f'<span class="lkp"> &middot; {_po_pct(r["likely_p"])}%</span>') + "</small>")
         trs.append(f'<div class="ptr{" me" if o == me else ""}"><b class="sd">{cx["seed_of"].get(o, "")}</b>'
-                   f'<div class="nm">{_po_face(o)}<b>{config.manager_name(o)}</b><small>{t["wins"]}-{t["losses"]}</small></div>'
+                   f'<div class="nm">{_po_face(o)}<b>{config.manager_name(o)}</b><small>{_rec_of(o)}</small></div>'
                    f'<div><em class="st {cls}">{lab}</em></div>'
-                   f'<div class="bl"><b>{t["weight"]:g}</b><i class="bar"><i style="width:{t["weight"] / top * 100:.0f}%"></i></i></div>'
-                   f'<div class="pk1">{t["weight"] / total * 100:.0f}%</div></div>')
-    locked = not st8["projected_seeds"]
-    weights = "/".join(f'{t["weight"]:g}' for t in sorted(tiers.values(), key=lambda t: -t["weight"]))
-    note = (f"Odds are the final regular-season standings, worst record to first ({weights} of {total:g} balls)."
-            + (" They are locked now: the playoffs don't move them, and the consolation bracket plays only for the FAAB pot."
-               if locked else " They lock when the last regular-season week is final."))
+                   f'{strip(r)}<div class="lk">{likely}</div>'
+                   f'<div class="pk1"><b>{_po_lpct(r["pick1"])}</b><i class="bar"><i style="width:{r["pick1"] / top * 100:.0f}%"></i></i></div></div>')
+    heads = "".join(f"<s>{_ordinal(fin_of_rank[k])}<small>{wbf[fin_of_rank[k]]:g}</small></s>" for k in range(1, n + 1))
+    order = ", ".join(f"{_ordinal(f)} {wbf[f]:g}" for f in sorted(wbf, key=lambda f: -wbf[f]))
+    total = sum(wbf.values())
+    note = (f"Balls go by final playoff finish ({order}, of {total:g}). "
+            + ("Locked: both brackets are final." if locked else
+               f"#1-pick odds are each team's chance of every finish times that finish's share of the balls, "
+               f"from the same 12,000 simulations; they lock when the week-{cx['r2'][-1]} games are final.")
+            + " The consolation bracket pulls both ways: the 5th-place game winner takes what's left of the "
+              "FAAB pot, but every consolation loss is worth more balls.")
     return (f'<div class="sub-h">The {SEASON + 1} draft lottery &middot; <u>{"locked" if locked else "projected"}</u></div>'
-            f'<div class="potab"><div class="ptr th"><b>Seed</b><b>Team</b><b>Now</b><b>Balls</b><b>#1 pick</b></div>{"".join(trs)}</div>'
+            f'<div class="potab lot"><div class="ptr th"><b>Seed</b><b>Team</b><b>Now</b>'
+            f'<div class="lst hd">{heads}</div><b>Likely</b><b>#1 pick</b></div>{"".join(trs)}</div>'
             f'<div class="pfoot">{note}</div>')
 
 
@@ -3010,7 +3128,7 @@ def _po_honors(cx) -> str:
     if table:
         lp = table[-1]["owner"]
         tiles.append(tile("Draft-night meal" + (" (so far)" if proj else ""), lp,
-                          f"{_rec_of(lp)} &middot; last in the regular season, buys dinner"))
+                          f"{_rec_of(lp)} &middot; last in the regular season, picks and pays for the meal"))
     return '<div class="pohs">' + "".join(tiles) + "</div>"
 
 
@@ -3093,6 +3211,17 @@ def _po_hero_data(cx, cur: int) -> dict:
         chips.append({"kind": "g", "seed": sd(hon["champion"]), "label": f"{SEASON} champ", "text": _first(hon["champion"])})
     if hon.get("fifth"):
         chips.append({"kind": "c", "seed": sd(hon["fifth"]), "label": "FAAB pot", "text": _first(hon["fifth"])})
+    lot = cx.get("lot") or {}
+    if lot:
+        verb = "" if cx.get("lot_locked") else " · proj"
+        if me and me in lot and me in seed_of:
+            chips.append({"kind": "p", "seed": sd(me), "label": "Your #1-pick odds" + verb,
+                          "text": plain(_po_lpct(lot[me]["pick1"]))})
+        else:
+            best = max((o for o in lot if o in seed_of), key=lambda o: lot[o]["pick1"], default=None)
+            if best:
+                chips.append({"kind": "p", "seed": sd(best), "label": "Best #1-pick odds" + verb,
+                              "text": f'{_first(best)} {plain(_po_lpct(lot[best]["pick1"]))}'})
     lc, yr = _po_champ()
     holo = None
     if lc and lc in seed_of:
@@ -4942,7 +5071,7 @@ def render_adp_trends() -> None:
 
 
 def _lottery_bar_panels(items: list, eyebrow: str, weight_label: str = "Weight",
-                         weight_fmt=lambda w: f"{w:g}") -> None:
+                         weight_fmt=lambda w: f"{w:g}", share_label: str = "your share of the balls") -> None:
     """Shared bar-chart rendering for all three lottery states (pre-season,
     in-progress, and final) — `items` is [(oid, weight, sub_html), ...],
     any ordering; sorted here by weight descending. A hero leads with your
@@ -4955,7 +5084,7 @@ def _lottery_bar_panels(items: list, eyebrow: str, weight_label: str = "Weight",
     if mine:
         i, w = mine
         st.markdown(_bh("ink", f"Draft-order lottery · {eyebrow}", f"{100 * w / total:.1f}%",
-                        f"your share of the balls — <b>{_ordinal(i + 1)}</b> most of {len(items)}"),
+                        f"{share_label} — <b>{_ordinal(i + 1)}</b> best of {len(items)}"),
                     unsafe_allow_html=True)
     rows = "".join(
         f'<div class="lt{" me" if oid == me else ""}"><span class="lt-n">#{i + 1}</span>'
@@ -4973,17 +5102,41 @@ def render_lottery() -> None:
     st.caption("Weighted odds set next season's draft position directly.")
 
     lid = LEAGUE["sleeper_league_id"]
+    tiers = lottery.final_tiers(lid, season=SEASON)
 
-    if not lottery.regular_season_complete(lid):
-        proj = lottery.live_projection(lid)
+    if tiers is None:
+        # The playoffs: the same bracket simulation the playoff Home runs
+        state = None
+        cur = _po_week()
+        if cur is not None:
+            try:
+                state = get_playoff_home(cur)
+            except Exception:  # noqa: BLE001
+                state = None
+        if state and state.get("place"):
+            proj = lottery.project_from_finishes(state["place"], season=SEASON)
+            st.caption("Projected from the playoff brackets: every team's chance of each final finish, "
+                       "simulated 12,000 times, times that finish's share of the balls (8th gets the most, "
+                       f"the champion the fewest). Locks when the week-{state['rounds'][-1][-1]} games are final.")
+            items = [(o, r["pick1"],
+                      f'most likely {_ordinal(r["likely_finish"])} ({r["likely_p"]:.0f}%) &middot; '
+                      f'{r["likely_weight"]:g} ball{"" if r["likely_weight"] == 1 else "s"}') for o, r in proj.items()]
+            _lottery_bar_panels(items, eyebrow="Projected · playoff finish, 8th to 1st",
+                                 weight_label="#1-pick odds",
+                                 weight_fmt=lambda w: f"{w:.1f}%",
+                                 share_label="your projected odds of the #1 pick")
+            return
+
+        proj = lottery.live_projection(lid, season=SEASON)
         if proj is not None:
-            st.caption("If the regular season ended today. The odds lock when it does: worst record, most balls.")
+            st.caption("Before the brackets are set: a rough guess at each team's playoff finish from its "
+                       "record and points so far. The odds run off the final playoff finish, 8th to 1st.")
             items = [(
                 r["owner"], r["proj_weight"],
                 f'{r["wins"]}-{r["losses"]} · {r["points_for"]:.0f} PF · '
-                f'{_ordinal(r["standing"])} in the standings'
+                f'{r["p_consolation"] * 100:.0f}% consolation-bound'
             ) for r in proj]
-            _lottery_bar_panels(items, eyebrow="Live · current standings",
+            _lottery_bar_panels(items, eyebrow="Live projection · current record",
                                  weight_label="Projected Ball Weights",
                                  weight_fmt=lambda w: f"{w:.1f}")
             return
@@ -4992,7 +5145,7 @@ def render_lottery() -> None:
         # to a PRE-SEASON strength signal (the same blended history + keeper
         # power score the Title Odds page uses) until real games start.
         fair, _, _, _, _ = team_power()
-        proj = lottery.preseason_projection(fair)
+        proj = lottery.preseason_projection(fair, season=SEASON)
         if not proj:
             st.info("Nothing to project lottery odds from yet — check back once "
                      "games have been played.")
@@ -5000,24 +5153,19 @@ def render_lottery() -> None:
         st.caption("Pre-season approximation — no games played yet.")
         items = [(
             r["owner"], r["proj_weight"],
-            f'Power rank {r["power_rank"]}'
+            f'Power rank {r["power_rank"]} · {r["p_consolation"] * 100:.0f}% consolation-bound'
         ) for r in proj]
         _lottery_bar_panels(items, eyebrow="Pre-season projection · power score",
                              weight_label="Projected Ball Weights",
                              weight_fmt=lambda w: f"{w:.1f}")
         return
 
-    tiers = lottery.final_tiers(lid)
-    if tiers is None:
-        st.warning("The regular season shows complete but the odds couldn't be computed.")
-        return
     weights_by_owner = {oid: info["weight"] for oid, info in tiers.items()}
-
     items = sorted(((
         oid, info["weight"],
-        f'{info["wins"]}-{info["losses"]} · {_ordinal(info["standing"])} in the regular season'
+        f'{_ordinal(info["finish"])} place · {"title" if info["tier"] == "championship" else "consolation"} bracket'
     ) for oid, info in tiers.items()), key=lambda x: -x[1])
-    _lottery_bar_panels(items, eyebrow="Locked · regular-season standings, worst to first",
+    _lottery_bar_panels(items, eyebrow="Locked · final playoff finish",
                          weight_label="Final Ball Weights", weight_fmt=lambda w: f"{w:g}")
 
     record = storage.load_lottery(SEASON)
@@ -5072,11 +5220,15 @@ _RULES_SECTIONS = [
                                "the cost round, it slots at your next-highest owned pick."),
     ]),
     ("Draft-Order Lottery", [
-        ("Regular season, worst to first", "Lottery odds run off the final REGULAR-SEASON standings: "
-                           "the worst record gets the most balls (and buys the draft meal), the best record "
-                           "the fewest. Ties on record go to points for. The playoffs don't change the odds."),
-        ("Ball weights", "25 / 22 / 19 / 14 / 10 / 6 / 3 / 1, from the last-place team up to first."),
-        ("Consolation bracket", "Plays only for the FAAB pot (5th place), not for draft position."),
+        ("Playoff finish, 8th to 1st", "Reseeded 2026: lottery odds run off each team's FINAL PLAYOFF "
+                           "FINISH. 8th overall (the loser of the 7th-place game) gets the most balls, the "
+                           "champion the fewest. The regular-season standings don't set the odds."),
+        ("Ball weights", "25 / 22 / 19 / 14 / 10 / 6 / 3 / 1 for 8th, 7th, 6th, 5th, 4th, 3rd, 2nd and 1st."),
+        ("Consolation bracket", "Pulls both ways: the 5th-place game winner takes what's left of the FAAB "
+                                 "pot, but every consolation loss is worth more lottery balls."),
+        ("Locks", "When both brackets' last games (weeks 16-17) are final."),
+        ("Through 2025", "The odds ran 5th, 6th, 7th, 8th, then 1st to 4th: consolation teams first, the "
+                          "best finisher of each group getting that group's better odds."),
         ("Sets position directly", "Lottery rank 1 drafts 1st overall — this is a draft POSITION, "
                                     "not a 'choose your slot' selection order."),
     ]),
@@ -5097,7 +5249,7 @@ _RULES_SECTIONS = [
         ("Rule proposals", "Rules must be proposed by the keeper deadline and are voted on at the "
                             "draft for that league year."),
         ("One per manager", "One rule submission per general manager, per year."),
-        ("Draft meal", "The last-place team buys the draft-night meal — and gets to pick it."),
+        ("Draft meal", "The regular-season last-place team picks and pays for the draft-night meal."),
     ]),
 ]
 
@@ -5499,7 +5651,7 @@ def render_standings() -> None:
         w = 18 + 82 * (r["points_for"] - lo) / span
         stk = r["streak"] or ""
         tag = ('<em class="sr-tag">leader</em>' if r["rank"] == 1 and played else
-               '<em class="sr-tag meal">buys the draft meal</em>' if r["rank"] == len(table) and played else "")
+               '<em class="sr-tag meal">picks and pays for the draft meal</em>' if r["rank"] == len(table) and played else "")
         body.append(
             f'<div class="sr{" me" if r["owner"] == me else ""}"><span class="sr-n">{r["rank"]}</span>'
             f'<div class="sr-t">{_mgr_face(r["owner"], "lead" if r["rank"] == 1 else "last" if r["rank"] == len(table) else "")}'
@@ -5510,7 +5662,7 @@ def render_standings() -> None:
     st.markdown('<div class="kx">' + "".join(body) + "</div>", unsafe_allow_html=True)
     st.caption(f"Top {PLAYOFF_TEAMS} make the championship bracket — the line sits under "
                f"#{PLAYOFF_TEAMS}. Everyone below plays the consolation bracket "
-               f"(and the last-place finisher buys the draft meal).")
+               f"(and the last-place team picks and pays for the draft-night meal).")
 
     st.markdown(theme.section_head('Weekly Scoreboard', 'pick a week'), unsafe_allow_html=True)
     results = get_season_results()

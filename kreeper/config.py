@@ -68,6 +68,20 @@ def lottery_weights() -> list:
     return [float(n - i) for i in range(n)]
 
 
+def lottery_finish_order(season: int | None = None) -> list:
+    """Overall playoff finishes (1 = champion) in lottery-rank order, best
+    odds first, for the season being played: the `lottery.finish_order`
+    entry with the latest season <= `season` (seasons before the first entry
+    use the first entry). Defaults to worst-to-first (n..1) if unset."""
+    season = int(season if season is not None else current_season())
+    table = (load().get("lottery") or {}).get("finish_order") or {}
+    keys = sorted(int(k) for k in table if int(k) <= season) or sorted(int(k) for k in table)[:1]
+    if keys:
+        row = table.get(keys[-1], table.get(str(keys[-1])))
+        return [int(x) for x in row]
+    return list(range(num_teams(), 0, -1))
+
+
 def entry_fee() -> float:
     """Per-team buy-in for the year-end entry pot (payouts.entry_fee).
     Defaults to 0 if unset, so a missing config can't fabricate a payout."""
