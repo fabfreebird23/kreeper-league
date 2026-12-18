@@ -1,7 +1,7 @@
 {
   "season": 2026,
   "scoring": "ppr",
-  "updated_utc": "2026-12-17T17:00:27Z",
+  "updated_utc": "2026-12-18T16:33:35Z",
   "sources": [
     "CBS",
     "DraftKings",
@@ -17,5 +17,5 @@
     "footballguys": "ok (2414 rows)",
     "sleeper": "FAILED: ValueError: DraftSharks: no Sleeper ADP rows parsed (layout/key changed)"
   },
-  "players": 605
+  "players": 606
 }
