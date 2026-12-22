@@ -5097,7 +5097,7 @@ def render_adp() -> None:
     rows = "".join(
         f'<tr><td class="rk">{int(r.consensus_rank)}</td>'
         f'<td class="pl">{r.name}</td>'
-        f'<td class="pos"><span class="posdot p-{r.position}"></span>{r.position}</td>'
+        f'<td class="pos"><span class="posdot p-{r.position}"></span>{r.position or "&mdash;"}</td>'
         f'<td class="num">{r.consensus_adp:.1f}</td>'
         f'<td class="num">{_move_html(move_map.get(r.name_key))}</td></tr>'
         for r in view.itertuples()

@@ -14,11 +14,15 @@ _SUFFIXES = {"jr", "sr", "ii", "iii", "iv", "v"}
 # Hand-fixes for spellings that normalization alone won't reconcile.
 _ALIASES = {
     "kennethwalker": "kennethwalkeriii",
+    "kenwalker": "kennethwalkeriii",
     "marvinharrison": "marvinharrisonjr",
     "brianthomas": "brianthomasjr",
     "michaelpittman": "michaelpittmanjr",
     "calvinaustin": "calvinaustiniii",
     "hollywoodbrown": "marquisebrown",
+    "nicksingleton": "nicholassingleton",
+    "bamknight": "zonovanknight",
+    "nathancarter": "natecarter",
 }
 
 
