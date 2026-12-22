@@ -10,7 +10,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from kreeper import config, sleeper  # noqa: E402
-from kreeper.adp import consensus  # noqa: E402
+from kreeper.adp import consensus, espn  # noqa: E402
 from kreeper.adp.base import AdpRow  # noqa: E402
 
 PLAYERS = {
@@ -68,3 +68,18 @@ def test_movement_reads_old_snapshots_under_todays_names(tmp_path):
     (tmp_path / "adp_history_2026.json").write_text(json.dumps(hist))
     assert consensus.adp_movement(2026)["moves"] == [
         {"name": "Kenneth Walker III", "pos": "RB", "now": 16, "was": 18, "delta": 2}]
+
+
+def _espn(monkeypatch, adps):
+    class R:
+        def json(self):
+            return {"players": [{"player": {"fullName": f"P{i}", "defaultPositionId": 2,
+                                            "ownership": {"averageDraftPosition": a}}} for i, a in enumerate(adps)]}
+    monkeypatch.setattr(espn, "http_get", lambda *a, **k: R())
+    return espn.fetch(2026)
+
+
+def test_espns_flat_out_of_season_adp_is_an_error_not_a_ranking(monkeypatch):
+    with pytest.raises(ValueError, match="same ADP"):
+        _espn(monkeypatch, [170.0, 170.0, 170.0])
+    assert [r.adp for r in _espn(monkeypatch, [1.4, 2.2, 0, 170.0])] == [1.4, 2.2, 170.0]
