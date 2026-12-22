@@ -1111,6 +1111,11 @@ i.mf.gw-f{ width:40px; height:40px; border-color:var(--gold); }
 .rule-block h4{ font-size:20px !important; text-transform:none !important; }
 .rule-k{ font-size:12px !important; color:var(--gold) !important; }
 .motion .mo-head{ font-family:var(--font-display) !important; font-weight:500 !important; font-size:16px !important; }
+/* recent moves: two columns of short rows, so a name and its bid stay together */
+.mvs{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr)); gap:0 48px; }
+.mv{ display:flex; justify-content:space-between; align-items:center; gap:16px; min-height:52px; padding:4px 0; border-bottom:1px solid var(--line);
+  font-size:14px; line-height:1.4; color:var(--ink); }
+.mv b{ font-weight:600; } .mv b .pos{ display:inline; margin-left:4px; font-size:12px; font-weight:400; color:var(--muted); } .mv span:not(.pos){ display:block; font-size:12px; color:var(--muted); } .mv .r{ text-align:right; white-space:nowrap; }
 /* a flagged player's risk label is a phrase, not a number: let its column grow
    and keep it off the score */
 .kx .xl{ grid-template-columns:42px 34px minmax(0,1fr) minmax(40px,140px) minmax(64px,max-content) 48px; }

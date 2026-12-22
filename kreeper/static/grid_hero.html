@@ -5,7 +5,7 @@
 <meta name="kreeper-grid-hero" content="theme.py sizes this iframe by this marker">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tanner Holograms</title>
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;700&family=Oswald:wght@500;600;700&family=Orbitron:wght@600;800&family=Roboto+Mono:wght@500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
@@ -15,14 +15,11 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 <style>
 /* the Kreeper Grid: Home's hero, rendered inside a Streamlit component iframe */
-html,body{ margin:0; height:100%; background:#000105; overflow:hidden; }
-.stage{ position:relative; width:100%; height:100%; border-radius:12px; overflow:hidden; background:#000105;
-  box-shadow:inset 0 0 0 1px rgba(90,209,255,.35), inset 0 0 40px rgba(59,111,209,.15); }
-.stage::before, .stage::after{ content:""; position:absolute; width:20px; height:20px; border:2px solid #5ad1ff; z-index:3; pointer-events:none; filter:drop-shadow(0 0 4px #5ad1ff); }
-.stage::before{ left:8px; top:8px; border-right:0; border-bottom:0; } .stage::after{ right:8px; bottom:8px; border-left:0; border-top:0; }
+html,body{ margin:0; height:100%; background:#0c0c0e; overflow:hidden; }
+.stage{ position:relative; width:100%; height:100%; border-radius:12px; overflow:hidden; background:#000105; }
 .stage canvas{ display:block; width:100% !important; height:100% !important; cursor:grab; }
 @media (max-width:700px){ .tag{ display:none; } }
-.tag{ position:absolute; left:16px; bottom:12px; z-index:4; font:600 10px Orbitron,sans-serif; letter-spacing:.14em; color:#8fd8ff; text-transform:uppercase; opacity:.75; pointer-events:none; }
+.tag{ position:absolute; left:16px; bottom:12px; z-index:4; font:400 12px Inter,sans-serif; color:#c9cfda; pointer-events:none; }
 </style>
 </head>
 <body>
@@ -54,14 +51,14 @@ function faceTex(src, ring){
     g.lineWidth = 12; g.strokeStyle = ring; g.beginPath(); g.arc(128,128,116,0,Math.PI*2); g.stroke(); t.needsUpdate = true; };
   img.src = src; return t;
 }
-function textTex(txt, color, font){ return canvasTex(256, 96, g => { g.font = font || '58px Orbitron'; g.fillStyle = color; g.textAlign = 'center';
-  g.textBaseline = 'middle'; g.shadowColor = color; g.shadowBlur = 16; g.fillText(txt, 128, 50); }); }
+function textTex(txt, color, font){ return canvasTex(256, 96, g => { g.font = font || '58px Oswald'; g.fillStyle = color; g.textAlign = 'center';
+  g.textBaseline = 'middle'; g.fillText(txt, 128, 50); }); }
 function pillTex(pct, name, ring){ return canvasTex(320, 150, (g, w, h) => {
   const r = 26, x = 14, y = 10, ww = w - 28, hh = h - 20;
   g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + ww, y, x + ww, y + hh, r); g.arcTo(x + ww, y + hh, x, y + hh, r); g.arcTo(x, y + hh, x, y, r); g.arcTo(x, y, x + ww, y, r); g.closePath();
-  g.fillStyle = 'rgba(2,4,12,.86)'; g.fill(); g.lineWidth = 4; g.strokeStyle = ring; g.shadowColor = ring; g.shadowBlur = 10; g.stroke(); g.shadowBlur = 0;
+  g.fillStyle = 'rgba(2,4,12,.86)'; g.fill(); g.lineWidth = 4; g.strokeStyle = ring; g.stroke();
   g.fillStyle = '#ffffff'; g.font = '76px Anton'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText(pct, w / 2, 92);
-  g.fillStyle = ring; g.font = '600 26px Orbitron'; g.fillText(name.toUpperCase(), w / 2, 128); }); }
+  g.fillStyle = ring; g.font = '600 26px Oswald'; g.fillText(name, w / 2, 128); }); }
 function sprite(tex, w, h, opts){ const s = new THREE.Sprite(new THREE.SpriteMaterial(Object.assign({map:tex, transparent:true, fog:false, depthWrite:false}, opts || {}))); s.scale.set(w, h, 1); return s; }
 
 /* ---------- the Grid every take stands on ---------- */
@@ -91,7 +88,7 @@ function lightWall(scene, color){
   wall.rotation.y = Math.PI / 2; scene.add(wall);
   const gx = (X(PO - 1) + X(PO)) / 2;
   const top = new THREE.Mesh(new THREE.BoxGeometry(.05, .05, 3.2), new THREE.MeshBasicMaterial({color, fog:false})); scene.add(top);
-  const lab = sprite(textTex('PLAYOFF LINE', hex(color), '600 26px Orbitron'), 2, .75); scene.add(lab);
+  const lab = sprite(textTex('Playoff line', hex(color), '600 26px Oswald'), 2, .75); scene.add(lab);
   return (k) => { const h = 5.4 * k; wall.scale.y = Math.max(.001, h); wall.position.set(gx, h / 2, 0); top.position.set(gx, h, 0);
     lab.position.set(gx, h + .55, 0); lab.material.opacity = k; };
 }
@@ -227,7 +224,7 @@ function champion(scene, over){
   }
   if (look === 'ring'){
     // CHAMPION text orbiting his chest, and a spinning wireframe trophy at his feet
-    const txt = canvasTex(2048, 160, (g, W, Hh) => { g.font = '800 92px Orbitron'; g.textBaseline = 'middle';
+    const txt = canvasTex(2048, 160, (g, W, Hh) => { g.font = '600 92px Oswald'; g.textBaseline = 'middle';
       g.fillStyle = '#ffffff'; g.shadowColor = '#5ad1ff'; g.shadowBlur = 18; g.fillText('2025 CHAMPION  ·  TANNER  ·  ', 0, Hh / 2); });
     txt.wrapS = THREE.RepeatWrapping; txt.repeat.set(2, 1);
     const band = new THREE.Mesh(new THREE.CylinderGeometry(w * .62, w * .62, 1.0, 96, 1, true), new THREE.MeshBasicMaterial({map:txt, transparent:true,
@@ -241,8 +238,8 @@ function champion(scene, over){
   }
   // the banner
   const ban = sprite(canvasTex(640, 200, (g, W, Hh) => {
-      g.textAlign = 'center'; g.shadowColor = '#f0c35e'; g.shadowBlur = 18; g.fillStyle = '#f0c35e'; g.font = '800 54px Orbitron'; g.fillText(CHAMP.title, W / 2, 78);
-      g.shadowBlur = 0; g.fillStyle = '#e8f6ff'; g.font = '600 34px Orbitron'; g.fillText(CHAMP.sub, W / 2, 138); }), 4.6, 1.44, {depthTest:false});
+      g.textAlign = 'center'; g.shadowColor = '#f0c35e'; g.shadowBlur = 18; g.fillStyle = '#f0c35e'; g.font = '600 54px Oswald'; g.fillText(CHAMP.title, W / 2, 78);
+      g.shadowBlur = 0; g.fillStyle = '#e8f6ff'; g.font = '600 34px Oswald'; g.fillText(CHAMP.sub, W / 2, 138); }), 4.6, 1.44, {depthTest:false});
   if (look !== 'ring') over.add(ban);
   return (t) => { const k = Math.min(1, Math.max(0, (t - .1) / 2.2));
     if (mat){ mat.uniforms.t.value = t; mat.uniforms.reveal.value = ease(k) * 1.02; }
@@ -282,21 +279,21 @@ function makeGotw(scene, T, F){
       const cx = W / 2, y0 = top;
       // a cutout board is shorter: the managers' heads rise out of it, so its text is tighter
       const sc = cut ? .78 : 1;
-      c.textAlign = 'center'; c.fillStyle = '#f0c35e'; c.font = `800 ${32 * sc}px Orbitron`; c.fillText(g.title, cx, y0 + 56 * sc);
-      c.fillStyle = '#5ad1ff'; c.font = `800 ${40 * sc}px Orbitron`; c.fillText('VS', cx, y0 + 112 * sc);
+      c.textAlign = 'center'; c.fillStyle = '#f0c35e'; c.font = `600 ${32 * sc}px Oswald`; c.fillText(g.title, cx, y0 + 56 * sc);
+      c.fillStyle = '#5ad1ff'; c.font = `600 ${40 * sc}px Oswald`; c.fillText('VS', cx, y0 + 112 * sc);
       c.fillStyle = '#f0c35e'; c.shadowColor = '#f0c35e'; c.shadowBlur = 20; c.font = `${150 * sc}px Anton`; c.fillText(String(g.stakes), cx, y0 + 258 * sc); c.shadowBlur = 0;
-      c.fillStyle = '#e8f6ff'; c.font = `600 ${22 * sc}px Orbitron`; c.fillText('PTS OF PLAYOFF ODDS AT STAKE', cx, y0 + 300 * sc);
+      c.fillStyle = '#e8f6ff'; c.font = `600 ${22 * sc}px Oswald`; c.fillText('pts of playoff odds at stake', cx, y0 + 300 * sc);
       const sides = [[g.a_name, g.a_win, g.a_lose, 170], [g.b_name, g.b_win, g.b_lose, W - 170]];
       if (cut){
         if (imgs) imgs.forEach((im, k) => { const h = 390, w = h * im.width / im.height, x = sides[k][3] - w / 2;   // heads break ~90px over the board's top edge
           c.save(); if (has('holo')){ c.shadowColor = '#5ad1ff'; c.shadowBlur = 24; } c.drawImage(im, x, Hh - 14 - h, w, h); c.restore(); });
         sides.forEach(([nm, win, lose, x]) => { roundRect(c, x - 140, Hh - 112, 280, 92, 16); c.fillStyle = 'rgba(2,6,18,.9)'; c.fill();
-          c.lineWidth = 3; c.strokeStyle = '#5ad1ff'; c.stroke(); c.fillStyle = '#ffffff'; c.font = '600 34px Orbitron'; c.fillText(nm.toUpperCase(), x, Hh - 72);
+          c.lineWidth = 3; c.strokeStyle = '#5ad1ff'; c.stroke(); c.fillStyle = '#ffffff'; c.font = '600 34px Oswald'; c.fillText(nm, x, Hh - 72);
           c.font = '26px Inter'; c.fillStyle = '#7fd8b4'; c.fillText(`win ${win}%`, x - 62, Hh - 36); c.fillStyle = '#ff8fa3'; c.fillText(`lose ${lose}%`, x + 62, Hh - 36); });
       } else {
         if (imgs && !has('text')){ faceAt(c, imgs[0], 165, top + 215, 92, '#5ad1ff'); faceAt(c, imgs[1], 835, top + 215, 92, '#8aa0d8'); }
-        sides.forEach(([nm, win, lose, x]) => { x = x === 170 ? 165 : 835; c.fillStyle = '#ffffff'; c.font = '600 40px Orbitron';
-          c.fillText(nm.toUpperCase(), x, has('text') ? top + 220 : top + 360); c.font = '26px Inter'; c.fillStyle = '#9fd8ff';
+        sides.forEach(([nm, win, lose, x]) => { x = x === 170 ? 165 : 835; c.fillStyle = '#ffffff'; c.font = '600 40px Oswald';
+          c.fillText(nm, x, has('text') ? top + 220 : top + 360); c.font = '26px Inter'; c.fillStyle = '#9fd8ff';
           c.fillText(`win ${win}% · lose ${lose}%`, x, has('text') ? top + 262 : top + 402); });
       } };
     paint(null);
@@ -319,7 +316,7 @@ function makeGotw(scene, T, F){
       const edges = new THREE.LineSegments(new THREE.EdgesGeometry(band.geometry), new THREE.LineDashedMaterial({color:GOLD, dashSize:.12, gapSize:.08}));
       edges.computeLineDistances(); edges.position.copy(band.position); scene.add(edges);
       const tag = sprite(headTex(420, 120, c => { c.textAlign = 'center'; roundRect(c, 6, 6, 408, 108, 18); c.fillStyle = 'rgba(2,6,18,.88)'; c.fill();
-        c.lineWidth = 3; c.strokeStyle = '#f0c35e'; c.stroke(); c.font = '600 22px Orbitron'; c.fillStyle = '#9fb4d8'; c.fillText('IF HE WINS · LOSES', 210, 42);
+        c.lineWidth = 3; c.strokeStyle = '#f0c35e'; c.stroke(); c.font = '600 22px Oswald'; c.fillStyle = '#9fb4d8'; c.fillText('if he wins · loses', 210, 42);
         c.font = '48px Anton'; c.fillStyle = '#7fd8b4'; c.fillText(`${win}%`, 140, 98); c.fillStyle = '#9fb4d8'; c.fillText('·', 210, 98);
         c.fillStyle = '#ff8fa3'; c.fillText(`${lose}%`, 280, 98); }), 2.1, .6, {depthTest:false}); over.add(tag);
       ticks.push(t => { const k = Math.min(1, Math.max(0, (t - 2.2) / .8));
@@ -327,7 +324,7 @@ function makeGotw(scene, T, F){
         band.material.opacity = .16 * k; edges.visible = k > 0; });
     });
     if (!has('jumbo')){
-    const head = sprite(headTex(720, 120, c => { c.textAlign = 'center'; c.fillStyle = '#f0c35e'; c.shadowColor = '#f0c35e'; c.shadowBlur = 16; c.font = '800 30px Orbitron';
+    const head = sprite(headTex(720, 120, c => { c.textAlign = 'center'; c.fillStyle = '#f0c35e'; c.shadowColor = '#f0c35e'; c.shadowBlur = 16; c.font = '600 30px Oswald';
       c.fillText(`${g.title} · ${g.stakes} AT STAKE`, 360, 70); }), 4.6, .77, {depthTest:false}); over.add(head);
     ticks.push(t => { head.position.set(mid, 6.8, 0); head.material.opacity = Math.min(1, Math.max(0, (t - 2.2) / .8)); });
     }
@@ -416,7 +413,7 @@ function build(el, key){
   addEventListener('resize', () => { r.setSize(el.clientWidth, el.clientHeight); comp && comp.setSize(el.clientWidth, el.clientHeight);
     cam.aspect = el.clientWidth / el.clientHeight; cam.updateProjectionMatrix(); });
 }
-Promise.all(['58px Orbitron', '600 26px Orbitron', '76px Anton'].map(f => document.fonts.load(f))).catch(() => {})
+Promise.all(['58px Oswald', '600 26px Oswald', '76px Anton'].map(f => document.fonts.load(f))).catch(() => {})
   .then(() => document.querySelectorAll('.stage[data-take]').forEach(el => build(el, el.dataset.take)));
 </script>
 </body>

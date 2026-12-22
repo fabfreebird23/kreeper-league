@@ -2486,7 +2486,7 @@ def _grid_hero_html(me, tpl_stamp: float = 0.0) -> str:
                 "a_win": g["if_a"].get(a, 0), "a_lose": g["if_b"].get(a, 0),
                 "b_win": g["if_b"].get(b, 0), "b_lose": g["if_a"].get(b, 0),
                 "a_img": _mgr_photo(str(a)) or "", "b_img": _mgr_photo(str(b)) or "",
-                "title": f"GAME OF THE WEEK · WEEK {cur}"}
+                "title": f"Game of the week · week {cur}"}
     champ = None
     try:
         seasons, _agg = build_record_book()
@@ -2496,8 +2496,8 @@ def _grid_hero_html(me, tpl_stamp: float = 0.0) -> str:
         if oid and f.exists():
             from PIL import Image
             w, h = Image.open(f).size
-            champ = {"w": w, "h": h, "title": f'{last["season"]} CHAMPION',
-                     "sub": f'{config.manager_name(oid)} · {_team_name(oid)}'.upper(),
+            champ = {"w": w, "h": h, "title": f'{last["season"]} champion',
+                     "sub": f'{config.manager_name(oid)} · {_team_name(oid)}',
                      "img": "data:image/webp;base64," + base64.b64encode(f.read_bytes()).decode()}
     except Exception:  # noqa: BLE001 — no champion is fine, the towers still render
         champ = None
@@ -2527,156 +2527,169 @@ def _render_grid_hero() -> None:
 # Preview any time with ?playoffs=1 (and ?po_week=N to pretend it's week N);
 # ?playoffs=0 turns it off.
 _PO_CSS = """<style>
-.kpo{--cy:#5ad1ff;--pk:#ff5a8a}
-.kpo i.pof{display:inline-block;width:34px;height:34px;border-radius:50%;flex:none;background:var(--panel2) center/cover no-repeat;
- box-shadow:0 0 0 2px var(--royal-hi);font-style:normal}
+.kpo i.pof{display:inline-block;width:32px;height:32px;border-radius:50%;flex:none;background:var(--panel2) center/cover no-repeat;font-style:normal}
 .kpo i.pof.me{box-shadow:0 0 0 2px var(--gold)}
-.kpo .pmy{margin:16px 0 8px;border-radius:12px;overflow:hidden;background:linear-gradient(180deg,#101828,#0d0f16);border:1px solid rgba(42,91,176,.5);box-shadow:0 10px 30px rgba(0,0,0,.4)}
-.kpo .pmy-h{padding:12px 16px;font:600 12px var(--font-body);color:#cfd9ea;
- background:linear-gradient(90deg,rgba(212,177,94,.25),rgba(31,78,156,.25) 60%,transparent)}
-.kpo .pmy-h u{text-decoration:none;white-space:nowrap}
-.kpo .pmy-g{display:grid;grid-template-columns:minmax(0,1fr) 180px minmax(0,1fr);align-items:center;padding:16px 16px 12px}
-.kpo .pmy-s{text-align:center;min-width:0}
-.kpo .pmy-ph{width:150px;height:150px;margin:0 auto;border-radius:12px;overflow:hidden;background:#0a0d16 center/cover no-repeat;
- box-shadow:0 0 0 3px var(--royal-hi),0 0 26px rgba(42,91,176,.55)}
-.kpo .pmy-s.me .pmy-ph{box-shadow:0 0 0 3px var(--gold),0 0 28px rgba(212,177,94,.45)}
-.kpo .pmy-n{margin-top:12px;font:600 28px/1.1 var(--font-display);color:#fff}
-.kpo .pmy-n i{font-style:normal;color:#7fa6e6;margin-right:8px}
-.kpo .pmy-s.me .pmy-n{color:var(--gold)}.kpo .pmy-s.me .pmy-n i{color:#b8994c}
-.kpo .pmy-s small{display:block;font:500 12px var(--font-body);color:#aab3c4;overflow-wrap:anywhere}
-.kpo .pmy-t{font:600 40px/1.05 var(--font-display);margin-top:8px;color:#fff}
-.kpo .pmy-s.me .pmy-t{color:var(--gold)}
-.kpo .pmy-s small.legs{color:#dfe6f2;font-size:12px}
+.kpo :is(em,small,u,s){font-style:normal;text-decoration:none}
+.kpo .lv{font-style:normal;color:var(--red);font-weight:600}
+
+/* your game: two photos, two scores, one chance */
+.kpo .pmy{margin:0 0 8px;border-radius:12px;overflow:hidden;background:var(--panel);border:1px solid var(--line)}
+.kpo .pmy-h{padding:12px 16px 0;font:600 14px var(--font-body);color:var(--ink)}
+.kpo .pmy-h u{white-space:nowrap;font-weight:400;font-size:12px;color:var(--muted);margin-left:8px}
+.kpo .pmy-g{display:grid;grid-template-columns:minmax(0,1fr) 200px minmax(0,1fr);align-items:center;padding:16px}
+.kpo .pmy-s{display:grid;grid-template-columns:112px minmax(0,1fr);gap:0 16px;align-items:center;min-width:0}
+.kpo .pmy-s:not(.me){grid-template-columns:minmax(0,1fr) 112px;text-align:right}
+.kpo .pmy-s:not(.me) .pmy-ph{order:2}
+.kpo .pmy-ph{width:112px;height:112px;border-radius:8px;overflow:hidden;background:var(--panel2) center/cover no-repeat}
+.kpo .pmy-n{font:600 20px/1.2 var(--font-display);color:var(--ink)}
+.kpo .pmy-n i{font-style:normal;color:var(--muted);margin-right:8px}
+.kpo .pmy-s.me .pmy-n{color:var(--gold)}
+.kpo .pmy-s small{display:block;font:400 12px/1.4 var(--font-body);color:var(--muted);overflow-wrap:anywhere}
+.kpo .pmy-t{font:400 40px/1.2 var(--font-poster);color:var(--ink)}
 .kpo .pmy-m{text-align:center;display:grid;gap:4px}
-.kpo .pmy-m b{font:600 40px/1 var(--font-display);color:var(--gold)}
-.kpo .pmy-m em,.kpo .pmy-m small{font:500 12px var(--font-body);font-style:normal;color:#cfd9ea}
-.kpo .pmy-m small{color:#93a3bd}
-.kpo .lv{font-style:normal;color:#ff8fa3;font-weight:600;}
-.kpo .pmy-f{padding:12px 16px 16px;display:grid;gap:8px;background:rgba(0,0,0,.25)}
-.kpo .pos-st{font:500 13px/1.45 var(--font-body);color:var(--ink)}
-.kpo .pos-st b{color:var(--gold)}
-.kpo .pos-st u{display:inline-block;text-decoration:none;font:600 12px var(--font-body);padding:1px 8px;border-radius:6px;margin-right:8px}
-.kpo .pos-st u.w{background:rgba(127,216,180,.16);color:var(--teal)}.kpo .pos-st u.l{background:rgba(255,143,163,.15);color:#ff8fa3}
-.kpo .pos-st u.o{background:rgba(155,124,255,.18);color:#c9b8ff}.kpo .pos-st:has(u.o) b{color:#e4dbff}
-.kpo .pocs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,470px),1fr));gap:12px;margin:4px 0 8px}
-.kpo .pocs.sm{grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
-.kpo .pocs-h{font:600 12px var(--font-body);color:var(--muted);margin:16px 0 8px}
-.kpo .poc{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--cy);border-radius:12px;padding:12px 16px 12px;display:grid;gap:4px;align-content:start}
-.kpo .poc.cons{border-top-color:var(--pk)}
-.kpo .poc.mine{box-shadow:0 0 0 2px var(--gold);border-top-color:var(--gold)}
+.kpo .pmy-m b{font:600 40px/1 var(--font-display);color:var(--ink)}
+.kpo .pmy-m :is(em,small){font:400 12px/1.4 var(--font-body);color:var(--muted)}
+.kpo .pmy-f{padding:12px 16px 16px;display:grid;gap:8px;border-top:1px solid var(--line)}
+
+/* what a result is worth: the outcome in a narrow column, the meaning beside it */
+.kpo .pos-st{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;font:400 13px/1.45 var(--font-body);color:var(--muted)}
+.kpo .pos-st b{color:var(--ink);font-weight:600}
+.kpo .pos-st u{font-weight:600;color:var(--ink)}
+.kpo .pos-st u.w{color:var(--teal)}.kpo .pos-st u.l{color:var(--red)}
+
+/* the round's games */
+.kpo .pocs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:12px;margin:4px 0 8px}
+.kpo .pocs.n4{grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr))}
+.kpo .pocs.sm{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.kpo .pocs-h{font:600 14px var(--font-body);color:var(--ink);margin:24px 0 8px}
+.kpo .pocs-h u{font-weight:400;font-size:12px;color:var(--muted);margin-left:8px}
+.kpo .poc{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;display:grid;gap:4px;align-content:start}
+.kpo .poc.mine{border-color:var(--gold)}
 .kpo .poh{display:flex;align-items:baseline;gap:8px 12px;flex-wrap:wrap}
-.kpo .poh b{font:600 14px var(--font-display);color:#9fdcff}
-.kpo .poc.cons .poh b{color:#ff9ab8}.kpo .poc.mine .poh b{color:var(--gold)}
-.kpo .poh em{font:500 12px var(--font-body);font-style:normal;color:var(--muted)}
-.kpo .poh u{text-decoration:none;font:600 12px var(--font-body);padding:2px 8px;border-radius:6px;background:var(--panel2);color:var(--muted)}
-.kpo .poh u.live{background:rgba(255,143,163,.14);color:#ff8fa3}.kpo .poh u.final{color:var(--ink)}
-.kpo .por{display:grid;grid-template-columns:34px minmax(0,1fr) auto 64px 40px;gap:4px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
-.kpo .por.th{padding:2px 0 0;border-top:0;font:600 12px var(--font-body);color:var(--dim)}
+.kpo .poh b{font:600 16px var(--font-display);color:var(--ink)}
+.kpo .poh em{font:400 12px var(--font-body);color:var(--muted)}
+.kpo .poh u{font:600 12px var(--font-body);color:var(--muted)}
+.kpo .poh u.live{color:var(--red)}
+.kpo .por{display:grid;grid-template-columns:32px minmax(0,1fr) auto 56px 32px;gap:4px 8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.kpo .por.th{padding:4px 0 0;border-top:0;font:400 12px var(--font-body);color:var(--muted)}
 .kpo .por.th>*{font:inherit;color:inherit;text-align:right}
-.kpo .por.th .plg s{min-width:50px;text-align:right;text-decoration:none;font:inherit;color:inherit}
-.kpo .por .pn{min-width:0;line-height:1.25}
+.kpo .por.th .plg s{min-width:44px;text-align:right;font:inherit;color:inherit}
+.kpo .por .pn{min-width:0;line-height:1.3}
 .kpo .por .pn b{display:block;font:600 14px var(--font-body);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kpo .por .pn b i{font-style:normal;color:#7fa6e6;margin-right:8px}
+.kpo .por .pn b i{font-style:normal;color:var(--muted);margin-right:8px}
 .kpo .por.me .pn b{color:var(--gold)}
-.kpo .por.lost{opacity:.55}
-.kpo .por .pn small{display:block;font:500 12px var(--font-body);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kpo .plg{display:flex;gap:8px}
-.kpo .plg s{text-decoration:none;min-width:50px;text-align:right;font:600 13px var(--font-body);color:var(--ink)}
-.kpo .plg s.live{color:#ff8fa3}.kpo .plg s.proj{color:var(--muted)}
-.kpo .plg s small{display:block;font:500 12px var(--font-body);color:var(--muted)}
-.kpo .ptot{text-align:right;line-height:1.1}.kpo .ptot strong{font:600 20px var(--font-display);color:var(--ink)}
-.kpo .por.me .ptot strong{color:var(--gold)}
-.kpo .ptot small{display:block;font:500 12px var(--font-body);color:var(--muted)}
-.kpo .por>em{font:600 12px var(--font-body);font-style:normal;color:#9fdcff;text-align:right}
-.kpo .poc.cons .por>em{color:#ff9ab8}
-.kpo .por.th>em,.kpo .poc.cons .por.th>em{color:var(--dim)}
-.kpo .pstk{display:grid;gap:4px;padding-top:8px;border-top:1px solid var(--line);margin-top:2px}
+/* the losing side steps back in colour, never in opacity */
+.kpo .por.lost :is(.pn b,.ptot strong,.plg s){color:var(--muted)}
+.kpo .por.lost i.pof{filter:grayscale(1)}
+.kpo .por .pn small,.kpo .plg s small,.kpo .ptot small{display:block;font:400 12px var(--font-body);color:var(--muted)}
+.kpo .por .pn small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kpo .plg{display:flex;gap:4px}
+.kpo .plg s{min-width:44px;text-align:right;font:500 13px var(--font-body);color:var(--ink)}
+.kpo .plg s.live{color:var(--red)}.kpo .plg s.proj{color:var(--muted)}
+.kpo .ptot{text-align:right;line-height:1.2}.kpo .ptot strong{font:600 20px var(--font-display);color:var(--ink)}
+.kpo .por>em{font:600 13px var(--font-body);color:var(--ink);text-align:right}
+.kpo .pstk{display:grid;gap:4px;padding-top:12px;border-top:1px solid var(--line);margin-top:4px}
 .kpo .pstk .pos-st{font-size:12px}
-.kpo .poc.sm .pstk{border-top:0;padding-top:2px}
-.kpo .popend{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 0 2px}
-.kpo .pog{display:flex;align-items:center}.kpo .pog i.pof{width:32px;height:32px;margin-right:-8px}
-.kpo .poc.cons .pog i.pof:not(.me){box-shadow:0 0 0 2px #b0476a}
-.kpo .pog em{font-style:normal;margin-left:16px;font:600 13px var(--font-body);color:var(--ink);line-height:1.2}
-.kpo .pog em small{display:block;font:500 12px var(--font-body);color:var(--muted)}
-.kpo .pvs{font:600 12px var(--font-display);font-style:normal;color:var(--dim);}
-.kpo .pnote{font:500 12px var(--font-body);color:var(--muted)}
-.kpo .pold{display:grid;gap:8px;margin:4px 0 12px}
-.kpo .pol{display:grid;grid-template-columns:210px 190px 92px minmax(0,1fr);gap:12px;align-items:center;background:var(--panel);
- border:1px solid var(--line);border-left:3px solid var(--royal-hi);border-radius:12px;padding:8px 16px}
-.kpo .pol.gold{border-left-color:var(--gold)}.kpo .pol.pk{border-left-color:var(--pk)}.kpo .pol.z{border-left-color:var(--panel2)}
-.kpo .pol .lp b{display:block;font:600 16px var(--font-display);color:var(--ink);}
-.kpo .pol .lp b i{font-style:normal;color:var(--dim);margin-right:8px}
-.kpo .pol.gold .lp b{color:var(--gold)}.kpo .pol.pk .lp b{color:#ff9ab8}
-.kpo .pol small{display:block;font:500 12px var(--font-body);color:var(--muted)}
-.kpo .pol .lc b{font:600 16px var(--font-display);color:var(--ink)}
-.kpo .pol.z .lc b{color:var(--dim)}
-.kpo .pol .lw{display:flex;flex-wrap:wrap;gap:8px}
-.kpo .pol.th{background:none;border:0;padding:0 16px 0 16px;font:600 12px var(--font-body);color:var(--dim)}
-.kpo .pol .ll b{font:600 16px var(--font-display);color:#c9b8ff}.kpo .pol .ll b i{font:500 12px var(--font-body);font-style:normal;color:#a99bd6}
-.kpo .pol.z .ll b{color:#c9b8ff}
-.kpo .who{flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:8px;padding:2px 8px 2px 2px;border-radius:6px;background:var(--panel2);
- font:600 12px var(--font-body);font-style:normal;color:var(--ink)}
-.kpo .who i.pof{width:24px;height:24px;box-shadow:none}.kpo .who em{font-style:normal;color:#9fdcff}
-.kpo .who.me{background:rgba(212,177,94,.2)}.kpo .who.me em{color:var(--gold)}
-.kpo .sub-h{font:600 14px var(--font-display);margin:16px 0 8px;color:var(--ink)}
-.kpo .sub-h u{text-decoration:none;font:600 12px var(--font-body);padding:2px 8px;border-radius:6px;background:var(--panel2);color:var(--muted);vertical-align:2px}
+.kpo .poc.sm .pstk{border-top:0;padding-top:4px}
+.kpo .popend{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 0 4px}
+.kpo .pog{display:flex;align-items:center}.kpo .pog i.pof{margin-right:-8px;box-shadow:0 0 0 2px var(--panel)}
+.kpo .pog em{margin-left:16px;font:600 13px/1.3 var(--font-body);color:var(--ink)}
+.kpo .pog em small{display:block;font:400 12px var(--font-body);color:var(--muted)}
+.kpo .pvs,.kpo .pnote{font:400 12px var(--font-body);color:var(--muted)}
+
+/* a finished game: one line, the weeks and the stakes inside it */
+.kpo .pdl{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.kpo .pdn{margin:0;border:0;border-radius:0;background:none}
+.kpo .pdn + .pdn{border-top:1px solid var(--line)}
+.kpo .pdn > summary{display:grid;grid-template-columns:200px minmax(0,1fr) 132px minmax(0,1fr) 16px;gap:4px 12px;align-items:center;padding:8px 16px;min-height:44px;cursor:pointer;list-style:none}
+.kpo .pdn > summary::-webkit-details-marker{display:none}
+.kpo .pdn > summary:hover{background:var(--panel2)}
+.kpo .pdn > summary:focus-visible{outline-offset:-2px}
+.kpo .pdn .dk{font:400 12px var(--font-body);color:var(--muted)}
+.kpo .pdn .dt{display:flex;align-items:center;gap:8px;min-width:0;font:600 14px var(--font-body);color:var(--ink)}
+.kpo .pdn .dt.b{justify-content:flex-end}
+.kpo .pdn .dt.lost{color:var(--muted);font-weight:500}.kpo .pdn .dt.lost i.pof{filter:grayscale(1)}
+.kpo .pdn .dt.me{color:var(--gold)}
+.kpo .pdn .dt i.pof{width:24px;height:24px}
+.kpo .pdn .ds{display:flex;justify-content:center;gap:12px;font:600 16px var(--font-display);color:var(--ink)}
+.kpo .pdn .ds .lost{color:var(--muted)}
+.kpo .pdn .ico{color:var(--muted);transition:transform var(--fast)}.kpo .pdn[open] .ico{transform:rotate(180deg)}
+.kpo .pdn .dbody{padding:0 16px 16px}
+
+/* what every finish is worth */
+.kpo .pold{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:4px 0 12px}
+.kpo .pol{display:grid;grid-template-columns:200px 260px 100px minmax(0,1fr);gap:4px 16px;align-items:center;padding:8px 16px;min-height:52px}
+.kpo .pol + .pol{border-top:1px solid var(--line)}
+.kpo .pol :is(.lp,.lc,.ll) b{display:block;font:600 16px/1.3 var(--font-display);color:var(--ink)}
+.kpo .pol .lp b i{font-style:normal;color:var(--muted);margin-right:8px}
+.kpo .pol.gold .lp b{color:var(--gold)}
+.kpo .pol.z .lc b{color:var(--muted)}
+.kpo .pol small{display:block;font:400 12px/1.4 var(--font-body);color:var(--muted)}
+.kpo .pol .ll b i{font:400 12px var(--font-body);color:var(--muted)}
+.kpo .pol .lw{display:flex;flex-wrap:wrap;gap:4px 16px}
+.kpo .pol.th{min-height:0;font:400 12px var(--font-body);color:var(--muted)}
+.kpo .who{flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:8px;font:500 13px var(--font-body);font-style:normal;color:var(--ink)}
+.kpo .who i.pof{width:24px;height:24px}.kpo .who em{color:var(--muted)}
+.kpo .who.me,.kpo .who.me em{color:var(--gold)}
+
+/* the draft lottery */
+.kpo .sub-h{font:600 14px var(--font-body);margin:24px 0 8px;color:var(--ink)}
+.kpo .sub-h u{font-weight:400;font-size:12px;color:var(--muted);margin-left:8px}
 .kpo .potab{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.kpo .ptr{display:grid;grid-template-columns:52px minmax(0,1.4fr) 150px minmax(0,1fr) 70px;gap:4px 12px;align-items:center;
- padding:8px 16px;border-top:1px solid var(--line);font:500 13px var(--font-body);color:var(--ink)}
-.kpo .ptr.th{border-top:0;font:600 12px var(--font-body);color:var(--muted);background:var(--panel2)}
+.kpo .ptr{display:grid;gap:4px 12px;align-items:center;padding:8px 16px;border-top:1px solid var(--line);font:400 13px var(--font-body);color:var(--ink)}
+.kpo .ptr.th{border-top:0;font:400 12px var(--font-body);color:var(--muted)}
 .kpo .ptr.th b{font:inherit;color:inherit}.kpo .ptr.th b:last-child{text-align:right}
-.kpo .ptr.me{background:rgba(212,177,94,.1)}
-.kpo .ptr b.sd{font:600 16px var(--font-display);color:#7fa6e6}
-.kpo .ptr .nm{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}.kpo .ptr .nm i.pof{width:30px;height:30px;box-shadow:none}
+.kpo .ptr.me{background:var(--gold-soft)}
+.kpo .ptr b.sd{font:600 16px var(--font-display);color:var(--muted)}
+.kpo .ptr .nm{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}.kpo .ptr .nm i.pof{width:28px;height:28px}
 .kpo .ptr .nm b{font-weight:600;overflow:hidden;text-overflow:ellipsis}.kpo .ptr .nm small{color:var(--muted)}
 .kpo .ptr.me .nm b{color:var(--gold)}
-.kpo .ptr .st{font:600 12px var(--font-body);font-style:normal;padding:2px 8px;border-radius:6px;white-space:nowrap;background:var(--panel2);color:var(--muted)}
-.kpo .ptr .st.title{background:rgba(90,209,255,.13);color:#9fdcff}.kpo .ptr .st.cons{background:rgba(255,90,138,.13);color:#ff9ab8}
-.kpo .bl{display:flex;align-items:center;gap:12px}.kpo .bl b{font:600 16px var(--font-display);min-width:22px}
-.kpo .bar{flex:1;height:6px;border-radius:6px;background:var(--panel2);overflow:hidden}.kpo .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--royal),var(--royal-hi))}
-.kpo .ptr.me .bar i{background:linear-gradient(90deg,#8a7238,var(--gold))}
-.kpo .pk1{text-align:right;font:600 14px var(--font-display)}
+.kpo .ptr .st{font:400 12px var(--font-body);white-space:nowrap;color:var(--muted)}.kpo .ptr .st.title{color:var(--ink)}
+.kpo .bar{display:block;height:4px;border-radius:6px;background:var(--panel2);overflow:hidden}.kpo .bar i{display:block;height:100%;background:var(--bar)}
+.kpo .ptr.me .bar i{background:var(--gold)}
+.kpo .pk1{text-align:right}.kpo .pk1 b{display:block;font:600 20px var(--font-display);color:var(--ink)}.kpo .ptr.me .pk1 b{color:var(--gold)}
+.kpo .pk1 .bar{margin:4px 0 0 auto;max-width:88px}
 .kpo .potab.lot .ptr{grid-template-columns:44px minmax(0,1.2fr) 128px minmax(230px,1.7fr) 92px 104px}
 .kpo .lst{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
-.kpo .lst i{height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;font:600 12px var(--font-body);font-style:normal;
- color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.75);background:rgba(124,96,230,calc(var(--a,0) * .85));box-shadow:inset 0 0 0 1px rgba(155,124,255,.2)}
-.kpo .ptr.me .lst i{box-shadow:inset 0 0 0 1px rgba(212,177,94,.3)}
-.kpo .ptr.me .lst i.on{background:rgba(176,140,58,calc(var(--a,0) * .85))}
-.kpo .lst.hd s{text-decoration:none;text-align:center;font:600 12px var(--font-body);color:var(--muted);text-transform:none}
-.kpo .lst.hd s small{display:block;font:500 12px var(--font-body);color:#a99bd6}
-.kpo .lk{line-height:1.2}.kpo .lk b{display:block;font:600 14px var(--font-display)}.kpo .lk small{font:500 12px var(--font-body);color:var(--muted)}
-.kpo .pk1 b{display:block;font:600 20px var(--font-display);color:#c9b8ff}.kpo .ptr.me .pk1 b{color:var(--gold)}
-.kpo .pk1 .bar{display:block;height:4px;margin:4px 0 0 auto;max-width:90px}
-.kpo .potab.lot .bar i{background:linear-gradient(90deg,#5b44c4,#b9a3ff)}.kpo .potab.lot .ptr.me .bar i{background:linear-gradient(90deg,#8a7238,var(--gold))}
-.kpo .pfoot{font:500 12px/1.6 var(--font-body);color:var(--muted);margin:8px 2px 0}
-.kpo .pfoot.notes{margin-top:24px;padding-top:12px;border-top:1px solid var(--line)}
-.kpo .pohs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:4px 0 8px}
-.kpo .poh-t{display:flex;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 12px}
-.kpo .poh-t.gold{background:linear-gradient(180deg,rgba(212,177,94,.14),var(--panel));border-color:rgba(212,177,94,.4)}
-.kpo .poh-t.c{border-color:rgba(90,209,255,.35)}.kpo .poh-t.pk{border-color:rgba(255,90,138,.35)}
-.kpo .poh-t i.pof{width:48px;height:48px}
-.kpo .poh-t.gold i.pof{box-shadow:0 0 0 2px var(--gold)}.kpo .poh-t.c i.pof{box-shadow:0 0 0 2px var(--cy)}
-.kpo .poh-t .q{width:48px;height:48px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;border:2px dashed var(--dim);color:var(--dim);font:600 20px var(--font-display)}
-.kpo .poh-t small{display:block;font:600 12px var(--font-body);color:var(--muted)}
-.kpo .poh-t.gold small{color:var(--gold)}.kpo .poh-t.c small{color:#9fdcff}.kpo .poh-t.pk small{color:#ff9ab8}
-.kpo .poh-t b{display:block;font:600 16px/1.2 var(--font-display);color:var(--ink)}
-.kpo .poh-t em{display:block;font:500 12px var(--font-body);font-style:normal;color:var(--muted)}
+.kpo .lst i{height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;font:500 12px var(--font-body);font-style:normal;
+ color:var(--ink);background:rgba(255,255,255,calc(.03 + var(--a,0) * .27))}
+.kpo .ptr.me .lst i.on{color:var(--gold);background:rgba(212,177,94,calc(.04 + var(--a,0) * .22))}
+.kpo .lst.hd s{text-align:center;font:400 12px var(--font-body);color:var(--muted)}
+.kpo .lst.hd s small{display:block;font:inherit}
+.kpo .lk{line-height:1.3}.kpo .lk b{display:block;font:600 14px var(--font-display)}.kpo .lk small{font:400 12px var(--font-body);color:var(--muted)}
+.kpo .pfoot{font:400 12px/1.6 var(--font-body);color:var(--muted);margin:8px 0 0;max-width:90ch}
+.kpo .pfoot.notes{margin-top:16px}
+
+/* honors: one row of five */
+.kpo .pohs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:1px;margin:4px 0 8px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.kpo .poh-t{display:flex;gap:12px;align-items:center;background:var(--panel);padding:12px 16px}
+.kpo .poh-t i.pof{width:40px;height:40px}
+.kpo .poh-t .q{width:40px;height:40px;border-radius:50%;flex:none;border:1px dashed var(--dim)}
+.kpo .poh-t :is(small,em){display:block;font:400 12px/1.4 var(--font-body);color:var(--muted)}
+.kpo .poh-t b{display:block;font:600 16px/1.3 var(--font-display);color:var(--ink)}
+.kpo .poh-t.gold:not(.tbd) b{color:var(--gold)}
 .kpo .poh-t.tbd b{color:var(--muted)}
 @media (max-width:760px){
- .kpo .pmy-g{grid-template-columns:minmax(0,1fr) 84px minmax(0,1fr);padding:16px 4px 8px}
- .kpo .pmy-ph{width:96px;height:96px;border-radius:12px}
- .kpo .pmy-n{font-size:20px}.kpo .pmy-n .yt{display:none}.kpo .pmy-t{font-size:28px}.kpo .pmy-m b{font-size:28px}
- .kpo .pmy-s small,.kpo .pmy-m em,.kpo .pmy-m small{font-size:12px}
- .kpo .por{grid-template-columns:30px minmax(0,1fr) 58px 36px}.kpo .por .plg{display:none}.kpo .por i.pof{width:30px;height:30px}
- .kpo .pol{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:8px 12px}.kpo .pol .lw{grid-column:1/-1}
+ .kpo .pmy-g{grid-template-columns:minmax(0,1fr) 88px minmax(0,1fr);padding:12px;align-items:start}
+ .kpo .pmy-s,.kpo .pmy-s:not(.me){grid-template-columns:1fr;text-align:left;gap:8px}.kpo .pmy-s:not(.me){text-align:right;justify-items:end}
+ .kpo .pmy-s:not(.me) .pmy-ph{order:0}
+ .kpo .pmy-ph{width:80px;height:80px}
+ .kpo .pmy-n{font-size:16px}.kpo .pmy-t{font-size:28px}.kpo .pmy-m b{font-size:28px}
+ .kpo .por{grid-template-columns:32px minmax(0,1fr) 64px 40px}.kpo .por .plg{display:none}
+ .kpo .pdn > summary{grid-template-columns:minmax(0,1fr) 112px minmax(0,1fr) 16px;padding:8px 12px;gap:4px 8px}.kpo .pdn .dk{grid-column:1/-1}
+ .kpo .pdn .dbody{padding:0 12px 12px}
+ .kpo .pdn .ds{gap:8px;font-size:14px}
+ .kpo .pdn .dbody .por .plg{display:flex;grid-column:2/-1;grid-row:2;gap:16px}.kpo .pdn .dbody .por .plg s{min-width:0}
+ .kpo .pdn .dbody .por.th{display:none}
+ .kpo .pol{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:8px 12px;align-items:start}
  .kpo .pol.th{display:none}
- .kpo .pol .ll{grid-column:1/-1;display:flex;align-items:baseline;gap:8px}.kpo .pol .ll b{font-size:14px}
- .kpo .potab.lot .ptr{grid-template-columns:22px minmax(0,1fr) 62px 54px;padding:8px 8px;gap:4px 8px}
+ .kpo .pol .ll{grid-column:1/-1;display:flex;align-items:baseline;gap:8px}.kpo .pol .ll b{font-size:13px}
+ .kpo .pol .ll{grid-column:1}.kpo .pol .lw{grid-column:2;display:grid;gap:4px}
+ .kpo .potab.lot .ptr{grid-template-columns:20px minmax(0,1fr) 60px 52px;padding:8px 12px;gap:4px 8px}
  .kpo .potab.lot .ptr>div:nth-child(3),.kpo .potab.lot .ptr.th b:nth-child(3){display:none}
- .kpo .potab.lot .ptr>.lst{grid-column:2/-1;grid-row:2}
- .kpo .lst i{height:22px;font-size:12px}
+ .kpo .potab.lot .ptr>.lst{grid-column:1/-1;grid-row:2}
  .kpo .potab.lot .ptr.th b:first-child{visibility:hidden}.kpo .lk .lkp{display:none}
- .kpo .who{font-size:12px}
+ .kpo .pohs{grid-template-columns:1fr}.kpo .poh-t{padding:8px 12px}
 }
 </style>"""
 
@@ -2882,9 +2895,9 @@ def _po_stakes(cx, g, viewer=None) -> list:
 
 
 def _po_stake_html(cx, g, viewer=None) -> str:
-    lab = {"w": "WIN", "l": "LOSE"} if g["state"] != "final" else {"w": "WON", "l": "LOST"}
-    lab["o"] = "LOTTERY"
-    return "".join(f'<div class="pos-st"><u class="{k}">{lab[k]}</u>{t}</div>' for k, t in _po_stakes(cx, g, viewer))
+    lab = {"w": "Win", "l": "Lose"} if g["state"] != "final" else {"w": "Won", "l": "Lost"}
+    lab["o"] = "Lottery"
+    return "".join(f'<div class="pos-st"><u class="{k}">{lab[k]}</u><span>{t}</span></div>' for k, t in _po_stakes(cx, g, viewer))
 
 
 def _po_face_css(owners) -> str:
@@ -2917,19 +2930,19 @@ def _po_row(cx, g, side) -> str:
         big, sub = f'{g["proj_" + side]:.0f}', "projected"
     else:
         big, sub = f'{g["tot_" + side]:.1f}', ("final" if g["state"] == "final" else f'proj {g["proj_" + side]:.0f}')
-    tag = ("WON" if not lost else "") if g["state"] == "final" else f"{_po_pct(p)}%"
+    tag = ("won" if not lost else "") if g["state"] == "final" else f"{_po_pct(p)}%"
     return (f'<div class="por{" me" if o == me else ""}{" lost" if lost else ""}">{_po_face(o, me)}<div class="pn"><b><i>{cx["seed_of"].get(o, "")}</i>'
-            f'{config.manager_name(o)}{" (you)" if o == me else ""}</b><small>{_rec_of(o)} &middot; FAAB spent '
-            f'{_po_d(cx["money"]["spent"].get(o, 0))}</small></div><div class="plg">{legs}</div>'
+            f'{config.manager_name(o)}{" (you)" if o == me else ""}</b><small>{_rec_of(o)} &middot; '
+            f'{_po_d(cx["money"]["spent"].get(o, 0))} FAAB spent</small></div><div class="plg">{legs}</div>'
             f'<div class="ptot"><strong>{big}</strong><small>{sub}</small></div><em>{tag}</em></div>')
 
 
 def _po_badge(g) -> str:
     if g["state"] == "live":
-        return '<u class="live">LIVE</u>'
+        return '<u class="live">Live</u>'
     if g["state"] == "final":
-        return '<u class="final">FINAL</u>'
-    return "<u>UP NEXT</u>"
+        return '<u class="final">Final</u>'
+    return "<u>Up next</u>"
 
 
 def _po_sub(g) -> str:
@@ -3008,39 +3021,60 @@ def _po_my_card(cx) -> str:
                                  for l in g["legs"])
         src = _mgr_photo(str(o), "g" if mine else "r") or _mgr_photo(str(o)) or ""
         big = f'{g["proj_" + sd]:.0f}' if g["state"] == "future" else f'{g["tot_" + sd]:.1f}'
-        yt = '<i class="yt"> &middot; YOU</i>' if mine else ""
-        return (f'<div class="pmy-s{" me" if mine else ""}"><div class="pmy-ph" style="background-image:url(\'{src}\')"></div>'
-                f'<div class="pmy-n"><i>{cx["seed_of"].get(o, "")}</i>{_first(o).upper()}{yt}</div>'
-                f'<small>{config.manager_name(o)} &middot; {_rec_of(o)}</small>'
-                f'<div class="pmy-t">{big}</div><small class="legs">{legs}</small></div>')
+        return (f'<div class="pmy-s{" me" if mine else ""}"><div class="pmy-ph" style="background-image:url(\'{src}\')"></div><div>'
+                f'<div class="pmy-n"><i>{cx["seed_of"].get(o, "")}</i>{config.manager_name(o)}</div>'
+                f'<small>{_rec_of(o)} &middot; FAAB spent {_po_d(cx["money"]["spent"].get(o, 0))}</small>'
+                f'<div class="pmy-t">{big}</div><small class="legs">{legs}</small></div></div>')
     n = len(g["weeks"])
     if g["state"] == "final":
-        mid = f'<b>{"WON" if g["winner"] == me else "LOST"}</b><em>final &middot; two-week total</em>'
+        mid = f'<b>{"Won" if g["winner"] == me else "Lost"}</b><em>final &middot; two-week total</em>'
     else:
         done = sum(1 for l in g["legs"] if l["a"][0] != "proj")
-        when = (f'leg {max(done, 1)} of {n} &middot; <i class="lv">LIVE</i>' if g["state"] == "live"
+        when = (f'leg {max(done, 1)} of {n} &middot; <i class="lv">live</i>' if g["state"] == "live"
                 else f'starts wk {g["weeks"][0]}')
         mid = (f'<b>{_po_pct(p_me)}%</b><em>to win{" the two-week game" if n > 1 else ""}</em>'
                f'<small>proj {g["proj_" + my]:.0f} &ndash; {g["proj_" + op]:.0f}</small><small>{when}</small>')
-    head = f'Your game &middot; {_po_title(cx, g)} &middot; <u>{_po_wks(g["weeks"])}</u>'
+    head = f'Your game &middot; {_po_title(cx, g)}<u>{_po_wks(g["weeks"])}</u>'
     return (f'<div class="pmy"><div class="pmy-h">{head}</div><div class="pmy-g">{side(me, my, True)}'
             f'<div class="pmy-m">{mid}</div>{side(g[op], op, False)}</div>'
             f'<div class="pmy-f">{_po_stake_html(cx, g, me)}</div></div>')
 
 
+def _po_done_line(cx, g) -> str:
+    """A finished game on one line: who, the totals, who won. Open it for each
+    week's score and what the result was worth."""
+    if not (g["a"] and g["b"]):
+        return ""
+    me = cx["me"]
+
+    def team(sd):
+        o = g[sd]
+        cls = f'dt {sd}{" me" if o == me else ""}{" lost" if g["winner"] != o else ""}'
+        nm = f"<span>{_first(o)}</span>"
+        return f'<span class="{cls}">{_po_face(o) + nm if sd == "a" else nm + _po_face(o)}</span>'
+    score = "".join(f'<span class="{"" if g["winner"] == g[sd] else "lost"}">{g["tot_" + sd]:.1f}</span>' for sd in ("a", "b"))
+    heads = "".join(f"<s>Wk {l['week']}</s>" for l in g["legs"])
+    return (f'<details class="pdn"><summary><span class="dk">{_po_title(cx, g)}</span>{team("a")}'
+            f'<span class="ds">{score}</span>{team("b")}{theme.icon("chevron")}</summary><div class="dbody">'
+            f'<div class="por th"><i></i><i></i><div class="plg">{heads}</div><div class="ptot">total</div><em></em></div>'
+            f'{_po_row(cx, g, "a")}{_po_row(cx, g, "b")}<div class="pstk">{_po_stake_html(cx, g, me)}</div></div></details>')
+
+
 def _po_round_cards(cx) -> str:
     games, rnd = cx["games"], cx["state"]["round"]
     order = ["sf1", "sf2", "c1", "c2"] if rnd == 0 else ["final", "third", "fifth", "seventh"]
-    now = [games[k] for k in order if k in games]
-    html = '<div class="pocs">' + "".join(_po_game_html(cx, g) for g in now) + "</div>"
+    # your own game has the card above, with the same facts: don't say them twice
+    mine = _po_my_game(cx)
+    now = [games[k] for k in order if k in games and not (mine and games[k] is mine)]
+    html = f'<div class="pocs n{len(now)}">' + "".join(_po_game_html(cx, g) for g in now) + "</div>"
     if rnd == 0:
         nxt = [games[k] for k in ("final", "third", "fifth", "seventh") if k in games]
-        html += (f'<div class="pocs-h">Still to come &middot; {_po_wks(cx["r2"])}</div><div class="pocs sm">'
+        html += (f'<div class="pocs-h">Still to come<u>{_po_wks(cx["r2"])}</u></div><div class="pocs sm">'
                  + "".join(_po_game_html(cx, g) for g in nxt) + "</div>")
     else:
         prev = [games[k] for k in ("sf1", "sf2", "c1", "c2") if k in games]
-        html += (f'<div class="pocs-h">Round 1 &middot; {_po_wks(cx["r1"])}</div><div class="pocs">'
-                 + "".join(_po_game_html(cx, g) for g in prev) + "</div>")
+        html += (f'<div class="pocs-h">Round 1<u>{_po_wks(cx["r1"])} &middot; open a game for each week and what it was worth</u></div>'
+                 '<div class="pdl">' + "".join(_po_done_line(cx, g) for g in prev) + "</div>")
     return html
 
 
@@ -3126,7 +3160,7 @@ def _po_lottery(cx) -> str:
                f"from the same 12,000 simulations; they lock when the week-{cx['r2'][-1]} games are final.")
             + " The consolation bracket pulls both ways: the 5th-place game winner takes what's left of the "
               "FAAB pot, but every consolation loss is worth more balls.")
-    return (f'<div class="sub-h">The {SEASON + 1} draft lottery &middot; <u>{"locked" if locked else "projected"}</u></div>'
+    return (f'<div class="sub-h">The {SEASON + 1} draft lottery<u>{"locked" if locked else "projected"}</u></div>'
             f'<div class="potab lot"><div class="ptr th"><b>Seed</b><b>Team</b><b>Now</b>'
             f'<div class="lst hd">{heads}</div><b>Likely</b><b>#1 pick</b></div>{"".join(trs)}</div>'
             f'<div class="pfoot">{note}</div>')
@@ -3141,7 +3175,7 @@ def _po_honors(cx) -> str:
         if o:
             return (f'<div class="poh-t {cls}">{_po_face(o)}<div><small>{kick}</small>'
                     f'<b>{config.manager_name(o)}</b><em>{sub}</em></div></div>')
-        return f'<div class="poh-t {cls} tbd"><div class="q">?</div><div><small>{kick}</small><b>Decided wk {sub}</b></div></div>'
+        return f'<div class="poh-t {cls} tbd"><div class="q"></div><div><small>{kick}</small><b>Decided wk {sub}</b></div></div>'
     proj = st8["projected_seeds"]
     tiles = []
     if table:
@@ -3172,15 +3206,15 @@ def _po_hero_data(cx, cur: int) -> dict:
     st8, games, me, m = cx["state"], cx["games"], cx["me"], cx["money"]
     seed_of, hon = cx["seed_of"], st8["honors"]
     owners = [o for o in seed_of if o in st8["winners"] or o in st8["losers"]]
-    S = {seed_of[o]: {"k": o, "first": _first(o).upper(), "name": config.manager_name(o), "rec": _rec_of(o),
+    S = {seed_of[o]: {"k": o, "first": _first(o), "name": config.manager_name(o), "rec": _rec_of(o),
                       "me": o == me, "ini": _initials(o)} for o in owners}
     sd = lambda o: seed_of.get(o)  # noqa: E731
     mine = _po_my_game(cx)
     mine_key = mine["key"] if mine and mine["r"] == st8["round"] + 1 else None
     plain = lambda h: re.sub(r"<[^>]+>", "", h).replace("&middot;", "·").replace("&ndash;", "–") \
         .replace("&#36;", "$").replace("&amp;", "&")  # noqa: E731
-    chip_lab = {"sf1": "SEMI", "sf2": "SEMI", "c1": "CONS R1", "c2": "CONS R1", "final": "THE FINAL",
-                "third": "3RD-PLACE GAME", "fifth": "5TH-PLACE GAME", "seventh": "7TH-PLACE GAME"}
+    chip_lab = {"sf1": "Semifinal", "sf2": "Semifinal", "c1": "Consolation", "c2": "Consolation", "final": "The final",
+                "third": "3rd-place game", "fifth": "5th-place game", "seventh": "7th-place game"}
     G = {}
     for k, g in games.items():
         if k not in _PO_LABEL:
@@ -3195,21 +3229,21 @@ def _po_hero_data(cx, cur: int) -> dict:
             pa = g["p_a"] if g["p_a"] is not None else 50.0
             e.update({"a": sd(g["a"]), "b": sd(g["b"]), "winner": sd(g["winner"])})
             vs = f'{sd(g["a"])} v {sd(g["b"])}'
-            e["chip"] = ("YOUR GAME · " + vs) if k == mine_key else (chip_lab[k] + (" · " + vs if g["r"] == 1 else ""))
+            e["chip"] = ("Your game · " + vs) if k == mine_key else (chip_lab[k] + (" · " + vs if g["r"] == 1 else ""))
             if g["state"] == "future":
                 e["sa"], e["sb"] = f'{g["proj_a"]:.0f}', f'{g["proj_b"]:.0f}'
-                e["line"] = f'PROJECTED · {_po_pct(pa)}/{_po_pct(100 - pa)}%'.replace("&lt;", "<").replace("&gt;", ">")
+                e["line"] = f'projected · {_po_pct(pa)}/{_po_pct(100 - pa)}%'.replace("&lt;", "<").replace("&gt;", ">")
                 e["unit"] = "proj"
                 e["pj"] = f'projected totals · win {plain(_po_pct(pa))}% / {plain(_po_pct(100 - pa))}%'
             elif g["state"] == "final":
                 e["sa"], e["sb"] = f'{g["tot_a"]:.1f}', f'{g["tot_b"]:.1f}'
-                e["line"] = f'FINAL · {_first(g["winner"]).upper()} WINS'
+                e["line"] = f'{_first(g["winner"])} won'
                 e["unit"] = "final"
                 e["pj"] = "final · two-week total"
             else:
                 done = sum(1 for l in g["legs"] if l["a"][0] != "proj")
                 e["sa"], e["sb"] = f'{g["tot_a"]:.1f}', f'{g["tot_b"]:.1f}'
-                e["line"] = plain(f'PROJ {g["proj_a"]:.0f}–{g["proj_b"]:.0f} · {_po_pct(pa)}/{_po_pct(100 - pa)}%')
+                e["line"] = plain(f'proj {g["proj_a"]:.0f}–{g["proj_b"]:.0f} · {_po_pct(pa)}/{_po_pct(100 - pa)}%')
                 e["unit"] = "so far"
                 e["pj"] = plain(f'score so far · leg {max(done, 1)} of {len(g["weeks"])} · proj {g["proj_a"]:.0f}–'
                                 f'{g["proj_b"]:.0f} · win {_po_pct(pa)}% / {_po_pct(100 - pa)}%')
@@ -3227,55 +3261,33 @@ def _po_hero_data(cx, cur: int) -> dict:
             plan.append({"week": w, "label": lab, "cls": "now" if w == cur else "done" if w < cur else ""})
     last = rounds[-1][-1]
     if st8["status"] == "projected":
-        title, sub = f"{SEASON} PLAYOFFS · <b>PROJECTED</b>", f"if the season ended today · seeds lock after wk {rounds[0][0] - 1}"
+        title, sub = "The bracket, projected", f"If the season ended today · seeds lock after wk {rounds[0][0] - 1}"
     elif st8["status"] == "complete":
-        title, sub = f"{SEASON} PLAYOFFS · <b>FINAL</b>", "the title and the FAAB pot are decided"
+        title, sub = "The final bracket", "The title and the FAAB pot are decided"
     else:
-        title = f"{SEASON} PLAYOFFS · <b>WK {cur}</b> OF {last}"
+        title = "The bracket"
         rnd = rounds[st8["round"]]
         leg = rnd.index(cur) + 1 if cur in rnd else 1
-        sub = ("semis + consolation" if st8["round"] == 0 else "final · 3rd · 5th · 7th") + \
+        sub = ("Semis and consolation" if st8["round"] == 0 else "The final and the placement games") + \
             (f" · leg {leg} of {len(rnd)} · live" if cur in rnd else f" · starts wk {rnd[0]}")
-    table = get_standings()
-    chips = []
-    if table:
-        rc = table[0]["owner"]
-        if rc in seed_of:
-            chips.append({"kind": "g", "seed": sd(rc), "label": "Reg-season champ", "text": f"{_first(rc)} {_rec_of(rc)}"})
-    if hon.get("champion"):
-        chips.append({"kind": "g", "seed": sd(hon["champion"]), "label": f"{SEASON} champ", "text": _first(hon["champion"])})
-    if hon.get("fifth"):
-        chips.append({"kind": "c", "seed": sd(hon["fifth"]), "label": "FAAB pot", "text": _first(hon["fifth"])})
-    lot = cx.get("lot") or {}
-    if lot:
-        verb = "" if cx.get("lot_locked") else " · proj"
-        if me and me in lot and me in seed_of:
-            chips.append({"kind": "p", "seed": sd(me), "label": "Your #1-pick odds" + verb,
-                          "text": plain(_po_lpct(lot[me]["pick1"]))})
-        else:
-            best = max((o for o in lot if o in seed_of), key=lambda o: lot[o]["pick1"], default=None)
-            if best:
-                chips.append({"kind": "p", "seed": sd(best), "label": "Best #1-pick odds" + verb,
-                              "text": f'{_first(best)} {plain(_po_lpct(lot[best]["pick1"]))}'})
     lc, yr = _po_champ()
     holo = None
     if lc and lc in seed_of:
-        chips.append({"kind": "c", "seed": sd(lc), "label": f"{yr} champ", "text": _first(lc)})
         src = _mgr_photo(str(lc), "holo")
         if src:
             alive = lc in st8["winners"] and cx["place"].get(lc, {}).get(1, 0) > 0
-            holo = {"src": src, "seed": sd(lc), "l1": f"{yr} CHAMP · {_first(lc).upper()}",
-                    "l2": ("WON IT AGAIN" if hon.get("champion") == lc else "DEFENDING THE TITLE" if alive
-                           else "OUT OF THE TITLE RACE")}
+            holo = {"src": src, "seed": sd(lc), "l1": f"{yr} champ · {_first(lc)}",
+                    "l2": ("Won it again" if hon.get("champion") == lc else "Defending the title" if alive
+                           else "Out of the title race")}
     champ = hon.get("champion")
-    trophy = ({"l1": f"CHAMPION · ${m['champ']:,.0f}", "l2": config.manager_name(champ).upper()} if champ
-              else {"l1": f"CHAMPION · ${m['champ']:,.0f}", "l2": f"DECIDED WK {last} · RUNNER-UP ${m['second']:,.0f}"})
+    trophy = ({"l1": f"Champion · ${m['champ']:,.0f}", "l2": config.manager_name(champ)} if champ
+              else {"l1": f"Champion · ${m['champ']:,.0f}", "l2": f"Decided wk {last} · runner-up ${m['second']:,.0f}"})
     fifth = hon.get("fifth")
-    pot = ({"l1": f"${m['pot']:,.0f} FAAB POT", "l2": f"{_first(fifth).upper()} TAKES THE REST"} if fifth
-           else {"l1": f"${m['pot']:,.0f} FAAB POT", "l2": "5TH TAKES THE REST"})
+    pot = ({"l1": f"${m['pot']:,.0f} FAAB pot", "l2": f"{_first(fifth)} takes the rest"} if fifth
+           else {"l1": f"${m['pot']:,.0f} FAAB pot", "l2": "5th takes the rest"})
     return {"S": S, "G": G, "faces": {o: _mgr_photo(str(o)) or "" for o in owners}, "me": sd(me) if me else None,
             "mineKey": mine_key, "trophy": trophy, "pot": pot, "holo": holo,
-            "hud": {"title": title, "sub": sub, "chips": chips, "weeks": plan}}
+            "hud": {"title": title, "sub": sub, "weeks": plan}}
 
 
 def _po_hero_html(cx, cur: int) -> str:
@@ -3321,6 +3333,8 @@ def _render_playoff_home(me) -> bool:
         head, cap = 'Final <span class="g">results</span>', f"the final and the placement games · wks {r2[0]}–{r2[-1]}"
     else:
         head, cap = 'This <span class="g">round</span>', f"the final and the placement games · wks {r2[0]}–{r2[-1]}"
+    if my:
+        head = 'The other <span class="g">games</span>'
     st.markdown(theme.section_head(head, cap), unsafe_allow_html=True)
     st.markdown(f'<div class="kpo">{rounds}</div>', unsafe_allow_html=True)
     st.markdown(theme.section_head('What every finish is <span class="g">worth</span>',
@@ -3405,15 +3419,11 @@ def _render_home_moves() -> None:
         st.markdown(theme.section_head('Recent <span class="g">Moves</span>',
                                        "claims, adds and trades"), unsafe_allow_html=True)
         mrow = "".join(
-            f'<tr><td class="two"><b>{m["kind"]}</b><span>week {m["week"]}</span></td>'
-            f'<td class="two"><b>{_move_player_html(m["player_id"])}</b>'
-            f'<span>{config.manager_name(m["owner"])}</span></td>'
-            f'<td class="num">{"$" + str(m["bid"]) if m["bid"] else "&mdash;"}</td></tr>'
+            f'<div class="mv"><div><b>{_move_player_html(m["player_id"])}</b>'
+            f'<span>{config.manager_name(m["owner"])}</span></div>'
+            f'<div class="r">{m["kind"]}{" for $" + str(m["bid"]) if m["bid"] else ""}<span>week {m["week"]}</span></div></div>'
             for m in moves)
-        st.markdown(
-            '<div class="neonwrap"><table class="lb"><thead><tr><th>Move</th><th>Player</th>'
-            f'<th style="text-align:right;">Bid</th></tr></thead><tbody>{mrow}</tbody>'
-            '</table></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="mvs">{mrow}</div>', unsafe_allow_html=True)
 
 
 def _render_home_offseason() -> None:

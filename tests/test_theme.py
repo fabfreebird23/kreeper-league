@@ -67,3 +67,16 @@ def test_nav_groups_are_real_buttons():
     src = (Path(theme.__file__).parent.parent / "app.py").read_text() + Path(theme.__file__).read_text()
     assert "aria-expanded" in src and "Escape" in src
     assert "<div class=\"navlink" not in src and "<div class='navlink" not in src
+
+
+def test_heroes_use_the_sites_typefaces():
+    for f in (ROOT / "kreeper" / "static").glob("*.html"):
+        src = f.read_text()
+        fams = set(re.findall(r"family=([A-Za-z+]+)", src))
+        assert fams <= {"Anton", "Inter", "Oswald"}, f.name
+
+
+def test_playoff_home_has_no_glow_outside_the_scene():
+    css = APP[APP.index("_PO_CSS = "):APP.index("def _po_week")]
+    assert "gradient" not in css and "border-left:3px" not in css and "opacity" not in css.replace("never in opacity", "")
+    assert not re.search(r"#[0-9a-f]{3,6}\b", css), "colours come from the tokens"
