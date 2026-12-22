@@ -154,7 +154,7 @@ _COUNTDOWN_TEMPLATE = """
  .u{display:flex;flex-direction:column;align-items:center;min-width:60px;}
  .u .n{font-family:'Oswald',sans-serif;font-weight:600;font-size:42px;line-height:1;color:#2f7de0;
    text-shadow:0 0 12px rgba(47,125,224,.45);}
- .u .l{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#8b86a0;margin-top:5px;}
+ .u .l{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-top:5px;}
  .sub{font-size:12px;letter-spacing:1px;color:#6a6580;}
  .locked{font-family:'Oswald',sans-serif;font-weight:600;font-size:30px;color:#7b5cff;letter-spacing:2px;}
 </style></head><body>
@@ -3733,26 +3733,6 @@ _TB_CSS = """<style>
 .tbk .pt b .kv{display:inline-block;vertical-align:middle;margin-left:8px;font:700 12px var(--font-body,Inter);letter-spacing:.02em;
   text-transform:none;padding:2px 7px;border-radius:999px;background:rgba(127,216,180,.15);color:var(--teal)}
 .tbk .pt b .kv.neg{background:rgba(255,143,163,.15);color:var(--red)}
-.st-key-tbpost [data-testid="stExpander"] details,.st-key-tbpost [data-testid="stExpander"] summary,
-.st-key-tbpost [data-testid="stExpander"] summary:hover{background:var(--panel) !important;color:var(--ink) !important}
-.st-key-tbpost [data-testid="stExpander"] summary *{color:var(--ink) !important}
-[data-testid="stPopover"] button{background:var(--panel2) !important;color:var(--ink) !important;
-  border:1px solid var(--line) !important}
-[data-testid="stPopover"] button p,[data-testid="stPopover"] button span{color:var(--ink) !important}
-[data-testid="stPopover"] button:hover{border-color:var(--gold) !important}
-[data-testid="stPopoverBody"] div{background-color:transparent !important}
-[data-testid="stPopoverBody"] [data-baseweb="select"]>div,[data-testid="stPopoverBody"] [data-baseweb="input"],
-[data-testid="stPopoverBody"] [data-baseweb="base-input"],[data-testid="stPopoverBody"] input,
-[data-testid="stPopoverBody"] [data-testid^="stNumberInputStep"]{background-color:var(--panel2) !important;
-  color:var(--ink) !important;border-color:var(--line) !important}
-[data-testid="stPopoverBody"] [data-baseweb="select"] div,[data-testid="stPopoverBody"] [data-baseweb="select"] svg,
-[data-testid="stPopoverBody"] [data-testid^="stNumberInputStep"] svg{color:var(--ink) !important;fill:currentColor}
-[data-testid="stPopoverBody"] input::placeholder{color:var(--dim) !important}
-[data-testid="stPopoverBody"] [data-baseweb="tag"]{background-color:var(--gold) !important}
-[data-testid="stPopoverBody"] [data-baseweb="tag"] span{color:#14110a !important}
-[data-testid="stPopoverBody"]{background:var(--panel) !important;color:var(--ink) !important;border:1px solid var(--line)}
-[data-testid="stPopoverBody"] p,[data-testid="stPopoverBody"] label,[data-testid="stPopoverBody"] [data-testid="stMarkdownContainer"]{color:var(--ink) !important}
-[data-testid="stPopoverBody"] [data-testid="stCaptionContainer"]{color:var(--muted) !important}
 .tbt .l{font-family:var(--font-display);letter-spacing:.1em;color:var(--gold);font-size:13px}
 .tbt span{font-size:13px;color:#fff} .tbt i{opacity:.65;font-style:normal}
 </style>"""
@@ -5054,10 +5034,10 @@ def render_adp_trends() -> None:
         body = []
         for m in data:
             d = m["delta"]
-            color = "#0c7a6e" if d > 0 else "#b3232a"
+            color = "var(--teal)" if d > 0 else "var(--red)"
             arrow = "▲" if d > 0 else "▼"
             body.append(
-                f'<tr><td class="pl">{m["name"]} <span style="font-size:10px;color:#8b86a0;">{m["pos"]}</span></td>'
+                f'<tr><td class="pl">{m["name"]} <span style="font-size:10px;color:var(--muted);">{m["pos"]}</span></td>'
                 f'<td class="num">{m["was"]}→{m["now"]}</td>'
                 f'<td class="num" style="color:{color};font-weight:700;">{arrow}{abs(d)}</td></tr>')
         return ('<table class="lb"><thead><tr><th>Player</th><th>ADP</th><th>Move</th>'
@@ -5405,7 +5385,7 @@ def render_draft_capital() -> None:
         elif net_future <= -2 or draftable <= 8:
             lean = '<span class="kept-badge">WIN-NOW</span>'
         else:
-            lean = '<span style="color:#8b86a0;">Balanced</span>'
+            lean = '<span style="color:var(--muted);">Balanced</span>'
         rows.append((config.manager_name(o), nk, kval, p26, draftable, p27, p28, lean, net_future))
     rows.sort(key=lambda x: (-x[2]))  # by keeper value
     body = "".join(
@@ -5431,9 +5411,8 @@ def render_roster_needs() -> None:
 
     def cell(have, req):
         gap = req - have
-        bg = "#0c7a6e" if gap <= 0 else ("#d98a00" if gap == 1 else "#b3232a")
-        return (f'<td class="num"><span style="background:{bg};color:#fff;padding:2px 9px;'
-                f'border-radius:6px;">{have}/{req}</span></td>')
+        tone = "teal" if gap <= 0 else ("amber" if gap == 1 else "red")
+        return f'<td class="num" style="color:var(--{tone});font-weight:600;">{have}/{req}</td>'
 
     body = []
     pos_gap = Counter()
@@ -5554,7 +5533,7 @@ def render_keeper_hitrate() -> None:
         rate = d["hit"] / max(1, d["tot"])
         rows.append(f'<tr><td class="pl">{config.manager_name(oid)}</td>'
                     f'<td class="num">{d["hit"]}/{d["tot"]}</td>'
-                    f'<td class="num" style="font-weight:700;color:{"#0c7a6e" if rate>=.5 else "#b3232a"};">'
+                    f'<td class="num" style="font-weight:700;color:{"var(--teal)" if rate>=.5 else "var(--red)"};">'
                     f'{rate*100:.0f}%</td></tr>')
     st.markdown('##### Manager hit-rate (last 3 seasons)')
     st.markdown('<table class="lb"><thead><tr><th>Manager</th><th>Hits</th><th>Rate</th>'

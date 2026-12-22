@@ -27,7 +27,7 @@ def set_espn_ids(mapping: dict) -> None:
 ACCENT = "#6aa6f0"
 ROYAL = "#2a5bb0"
 GOLD = "#d4b15e"
-PURPLE = "#2a5bb0"
+PURPLE = "#8fb4ea"   # royal lightened until it reads as text on the panels
 TEAL = "#7fd8b4"
 CYAN = "#6aa6f0"
 AMBER = "#f0b357"
@@ -74,7 +74,7 @@ CSS = """
   --royal:#1f4e9c; --royal-hi:#2a5bb0; --gold:#d4b15e; --trim:#c9a44c;
   --g1:var(--gold); --g2:var(--royal-hi); --g3:var(--royal); --accent:var(--gold); --accent-ink:#14110a;
   --purple:#6aa6f0; --teal:#7fd8b4; --cyan:#6aa6f0;
-  --amber:#f0b357; --red:#ff8fa3; --ink:#f3f3f4; --muted:#9d9da6; --dim:#62626b;
+  --amber:#f0b357; --red:#ff8fa3; --ink:#f3f3f4; --muted:#9d9da6; --dim:#85858b; --on-royal:#dbe6fb;
   --line:rgba(255,255,255,.09);
   --grad:linear-gradient(var(--royal), var(--royal));    /* brand surfaces */
   --hl:linear-gradient(var(--gold), var(--gold));         /* highlights */
@@ -83,18 +83,22 @@ CSS = """
 /* near-black field with a soft pink/blue glow + faint topo-line grid,
    like a dashboard product shot */
 .stApp{ background:var(--bg); }
-html, body, [class*="css"]{ font-family:var(--font-body); color:var(--ink) !important;
-  font-variant-numeric:tabular-nums; }
+html, body, .stApp{ font-family:var(--font-body); color:var(--ink); font-variant-numeric:tabular-nums; }
+/* Streamlit's own text and controls, including menus it draws outside .stApp.
+   .streamlit/config.toml asks for the same face; this covers older versions. */
+[data-testid="stMarkdownContainer"], [data-testid="stWidgetLabel"], [data-testid="stCaptionContainer"],
+[data-testid="stAlert"], [data-testid="stExpander"] summary, [data-testid="stTooltipContent"],
+[data-baseweb="select"], [data-baseweb="popover"], [data-baseweb="tag"], [data-baseweb="radio"],
+[data-baseweb="checkbox"], .stApp button, .stApp input, .stApp textarea{ font-family:var(--font-body); }
 /* every column of figures on the site lines up without a monospace face */
 table.lb td, table.lb th, .num, .liq-ring .liq-val b, .mu-pts, .po-amt, .tl-n,
 .burn-key b, .faab-pot b{ font-variant-numeric:tabular-nums;
   font-feature-settings:"tnum" 1; }
-[data-testid="stMarkdownContainer"], [data-testid="stMarkdownContainer"] p,
-[data-testid="stMarkdownContainer"] li, [data-testid="stMarkdownContainer"] span,
-[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p,
-[data-testid="stSidebar"] p, [data-testid="stSidebar"] span, [data-testid="stSidebar"] li,
-[data-testid="stSidebar"] label, [data-testid="stExpander"] summary,
-[data-testid="stExpander"] p, [data-testid="stWidgetLabel"] p{ color:var(--ink) !important; }
+/* Text colour is inherited, not forced: a rule here that painted every
+   markdown <p> and <span> --ink !important is what put white text on gold
+   buttons and white text on the KEPT badges. */
+[data-testid="stMarkdownContainer"], [data-testid="stWidgetLabel"], [data-testid="stExpander"] summary{ color:var(--ink); }
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p{ color:var(--muted); opacity:1; }
 [data-testid="stMarkdownContainer"] a{ color:var(--accent) !important; }
 
 [data-testid="stHeader"]{ background:transparent; }
@@ -112,8 +116,9 @@ table.lb td, table.lb th, .num, .liq-ring .liq-val b, .mu-pts, .po-amt, .tl-n,
   border-radius:10px; background:var(--panel); margin-bottom:10px; overflow:hidden; }
 [data-testid="stExpander"] summary{ padding:14px 18px !important; font-family:var(--font-body) !important;
   font-size:14.5px !important; font-weight:600 !important; transition:background .12s; }
+[data-testid="stExpander"] details{ border:0; background:none; }
 [data-testid="stExpander"] summary:hover{ background:rgba(255,255,255,.03); }
-[data-testid="stExpander"] summary [data-testid="stIconMaterial"]{ display:none; }
+[data-testid="stExpander"] summary [data-testid="stIconMaterial"]{ color:var(--muted); }
 [data-testid="stExpander"] [data-testid="stExpanderDetails"]{ padding:0 18px 18px; }
 
 /* team contract-card dropdowns — plain HTML <details>/<summary> instead of
@@ -186,9 +191,18 @@ h3{ font-family:var(--font-body) !important; font-weight:600 !important; letter-
 [data-testid="stSidebar"] [role="radiogroup"] label:hover{ border-color:var(--accent); }
 [data-testid="stSidebar"] [role="radiogroup"] label p{ font-weight:600; text-transform:uppercase; letter-spacing:.5px; font-size:13px;}
 
-.stButton>button{ font-family:var(--font-display); font-weight:var(--display-wt); letter-spacing:.2px; text-transform:uppercase;
-  background:var(--accent); color:var(--accent-ink); border:none; border-radius:4px; }
-.stButton>button:hover{ background:var(--purple); color:#fff; }
+/* Buttons. A button with help= is wrapped in a tooltip div, so these match
+   any descendant, and the label is a markdown <p> that inherits. */
+:is(.stButton, .stFormSubmitButton, .stDownloadButton) button{ font-family:var(--font-body); font-weight:600; font-size:14px;
+  min-height:40px; border-radius:8px; border:1px solid var(--line); background:var(--panel2); color:var(--ink);
+  transition:background .16s; }
+:is(.stButton, .stFormSubmitButton, .stDownloadButton) button:hover{ background:#2a2a30; border-color:rgba(255,255,255,.2); color:var(--ink); }
+:is(.stButton, .stFormSubmitButton) button[kind^="primary"]{ background:var(--gold); border-color:var(--gold); color:var(--accent-ink); }
+:is(.stButton, .stFormSubmitButton) button[kind^="primary"]:hover{ background:#e2c374; border-color:#e2c374; color:var(--accent-ink); }
+:is(.stButton, .stFormSubmitButton) button:disabled{ opacity:.5; }
+.stApp button [data-testid="stMarkdownContainer"], .stApp button p{ color:inherit; font-size:inherit; }
+/* one focus ring, for the keyboard, on everything that can take focus */
+:is(a, button, summary, [tabindex="0"], [role="button"]):focus-visible{ outline:2px solid var(--ink) !important; outline-offset:2px; box-shadow:none !important; }
 
 /* ---- shared custom tables — flat, no boxed wrapper, hairline row dividers only ---- */
 .neonwrap{ overflow-x:auto; }
@@ -205,9 +219,9 @@ table.lb tr.kept td:first-child{ box-shadow:inset 3px 0 0 var(--teal); }
 .lb .val{ font-family:var(--font-display); font-weight:var(--display-wt); color:var(--teal); text-align:right; }
 .lb .num{ text-align:right; color:var(--ink); white-space:nowrap; }
 .lb .pl.win{ color:var(--teal); font-weight:700; }
-.lb .kept-badge{ color:#04231d; background:var(--teal); font-weight:700; font-size:10px;
+.lb .kept-badge{ color:var(--accent-ink); background:var(--teal); font-weight:700; font-size:10px;
   padding:1px 6px; border-radius:3px; text-transform:uppercase; letter-spacing:.5px; }
-.lb .rk-badge{ color:#fff; background:var(--purple); font-weight:700; font-size:10px;
+.lb .rk-badge{ color:#fff; background:var(--royal); font-weight:700; font-size:10px;
   padding:1px 6px; border-radius:3px; text-transform:uppercase; letter-spacing:.5px; margin-left:4px; }
 .lb .fa-tag{ color:var(--cyan); font-weight:600; font-size:12px; font-style:italic; }
 table.lb tr.fa td{ background:rgba(106,166,240,.06); }
@@ -384,7 +398,7 @@ tr.playoff-cut td{ border-bottom:2px solid var(--accent) !important; }
 .ccard.pos-TE::before{ background:var(--accent); }
 /* tier still reads via a corner ring + dimming, independent of position color */
 .ccard.wall{ box-shadow:inset 0 0 0 1px rgba(255,143,163,.5); }
-.ccard.ineligible{ opacity:.55; }
+.ccard.ineligible h4, .ccard.ineligible .cost b{ color:var(--muted); }
 .ccard-top{ display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
 .ccard h4{ font-family:var(--font-display); font-weight:var(--display-wt); font-size:18px; color:var(--ink); margin:0;
   letter-spacing:.2px; line-height:1.15; }
@@ -773,7 +787,7 @@ td.barc{ width:30%; }
   letter-spacing:1.2px; color:var(--muted); margin-top:3px; }
 .gm.in{ border-color:rgba(127,216,180,.6); } .gm.in em{ color:var(--teal); }
 .gm.pre{ border-color:rgba(212,177,94,.55); } .gm.pre em{ color:var(--g1); }
-.gm.post{ opacity:.55; padding:6px 9px; font-size:11px; }
+.gm.post{ color:var(--muted); padding:6px 9px; font-size:11px; }
 
 .lcard{ background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
 .lcard.mine{ border-color:rgba(42,91,176,.5); box-shadow:0 0 0 1px rgba(42,91,176,.2) inset; margin-bottom:12px; padding-bottom:4px; }
@@ -816,14 +830,9 @@ a.tp:hover, a.tp.on{ background:linear-gradient(var(--panel2),var(--panel2)) pad
   border:1px solid transparent; }
 .wk-cols{ display:grid; grid-template-columns:1fr 1.15fr; gap:20px; align-items:start; }
 
-/* The theme forces every markdown <span> to --ink (!important) so Streamlit's
-   own greys never leak in. These components colour their spans on purpose,
-   so they reset to inherit and re-assert their own colours at a higher
-   specificity. Slot chips carry their colour in --c because an inline
-   `color` would lose to the !important too. */
-[data-testid="stMarkdownContainer"] :is(.hero, .todo, .todo-foot, table.dt, .lcard, .strip, .picker, .mh-right, .lockline, .ktray, .kgrid) span{ color:inherit !important; }
+/* Slot chips carry their colour in --c, set inline per position. */
 [data-testid="stMarkdownContainer"] .hero .big.dim, [data-testid="stMarkdownContainer"] .ls .dim{ color:#9a9aa6 !important; }
-[data-testid="stMarkdownContainer"] :is(.hk, .hc span, .todo div > span, table.dt td.two span, .lhead .two span, .ls span, .fp .proj, .kt span, .kc-top .pos, .ka){ color:var(--muted) !important; }
+.kt span, .kc-top .pos, .ka{ color:var(--muted); }
 [data-testid="stMarkdownContainer"] .kgrid span.chip.amber.amber{ color:var(--amber) !important; border-color:rgba(240,179,87,.4); }
 [data-testid="stMarkdownContainer"] span.chip.good.good{ color:var(--teal) !important; }
 [data-testid="stMarkdownContainer"] span.chip.bad.bad{ color:var(--red) !important; }
@@ -845,7 +854,6 @@ a.tp:hover, a.tp.on{ background:linear-gradient(var(--panel2),var(--panel2)) pad
 .kcard2{ display:flex; align-items:center; gap:12px; background:var(--panel); border:1px solid var(--line);
   border-radius:12px; padding:12px 14px; }
 .kcard2.keep{ box-shadow:inset 3px 0 0 var(--teal); } .kcard2.next{ box-shadow:inset 3px 0 0 var(--amber); }
-.kcard2.blocked{ opacity:.7; } .kcard2.cut{ opacity:.82; }
 .kcard2 .kh-img{ width:44px; height:44px; border-radius:50%; object-fit:cover; background:var(--panel2); flex:0 0 auto; }
 .kc-main{ flex:1; min-width:0; }
 .kc-top{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
@@ -895,14 +903,12 @@ table.dt td.risk{ width:1%; white-space:nowrap; text-align:right; padding-left:4
   border-color:color-mix(in srgb, var(--amber) 45%, transparent); }
 [data-testid="stMarkdownContainer"] :is(td.risk, .xl-r) span.rkp.rkp.high{ color:var(--red) !important;
   border-color:color-mix(in srgb, var(--red) 50%, transparent); }
-[data-testid="stMarkdownContainer"] :is(td.risk, .xl-r) span.rkp.rkp.out{ color:#fff !important; background:var(--red); border-color:var(--red); }
+[data-testid="stMarkdownContainer"] :is(td.risk, .xl-r) span.rkp.rkp.out{ color:var(--accent-ink) !important; background:var(--red); border-color:var(--red); }
 
 
 /* ==== The editorial look (from the Draft Room), in royal / gold / black ====
    Royal does the Draft Room's red job (the page wants you to act), black with
-   a gold edge its status job; gold where it had cream. Everything sits under
-   .kx so the theme's "every markdown span is --ink" rule can be reset once. */
-[data-testid="stMarkdownContainer"] .kx span{ color:inherit !important; }
+   a gold edge its status job; gold where it had cream. */
 .kx{ --kr:#1f4e9c; --kr2:#2a5bb0; --kg:#d4b15e; --kink:#101013; --kl:#2a2a30; }
 /* heroes */
 .kx.bh{ position:relative; display:grid; grid-template-columns:1fr; align-items:end; border-radius:12px; overflow:hidden;
@@ -1226,7 +1232,7 @@ i.mf.gw-f{ width:40px; height:40px; border-color:var(--kg, #d4b15e); }
 .todo{ --c:var(--muted); } .todo.bad{ --c:var(--gold); } .todo.good{ --c:var(--muted); }
 .todo .tv b{ font-family:'Anton',sans-serif !important; font-weight:400; font-size:28px; color:var(--ink) !important; }
 .todo.hot{ background:#1f4e9c !important; border-color:#1f4e9c !important; --c:#f2deaa; }
-[data-testid="stMarkdownContainer"] .todo.hot div > span{ color:#cfe0ff !important; }
+.todo.hot, .todo.hot div > span, .todo.hot .tv i{ color:var(--on-royal) !important; }
 /* the keeper tray: black-and-white portraits, gold rounds */
 .ktray .kt{ background:#101013; border:0; border-radius:4px; padding:0 0 10px; overflow:hidden; box-shadow:inset 0 -3px 0 #2a5bb0; }
 .ktray .kt i{ padding-top:8px; }
@@ -1274,7 +1280,7 @@ i.mf.gw-f{ width:40px; height:40px; border-color:var(--kg, #d4b15e); }
 .kx .khs{ display:grid; grid-template-columns:40px minmax(0,1fr) 48px 150px 48px minmax(0,1fr); gap:8px; align-items:center; padding:6px 0; border-bottom:1px solid #1d1d22; }
 .kx .hn{ font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .kx .hn.r{ text-align:right; }
 .kx .hp{ font-family:'Anton',sans-serif; font-weight:400; font-size:20px; text-align:center; color:var(--dim); } .kx .hp.win{ color:var(--ink); }
-.kx .hp.pj{ opacity:.75; } .kx .hp.zero{ color:var(--gold); }
+.kx .hp.pj{ color:var(--muted); } .kx .hp.zero{ color:var(--gold); }
 .kx .he{ display:grid; grid-template-columns:1fr 46px 1fr; align-items:center; gap:4px; }
 [data-testid="stMarkdownContainer"] .kx .he span{ font-family:'Roboto Mono',monospace; font-size:11px; text-align:center; color:var(--muted) !important; }
 .kx .hh{ height:8px; background:var(--panel2); border-radius:99px; display:flex; overflow:hidden; } .kx .hh.l{ justify-content:flex-end; }
