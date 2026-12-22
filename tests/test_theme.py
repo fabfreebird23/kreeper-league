@@ -56,3 +56,14 @@ def test_stat_html_leaves_out_what_it_is_not_given():
     assert theme.stat_html("$5", "Pot") == '<div class="stat"><span>Pot</span><b>$5</b></div>'
     full = theme.stat_html("+190", "Favorite", "Chase", "win")
     assert "<small>win</small>" in full and "<i>Chase</i>" in full
+
+
+def test_icons_are_line_drawings_not_typed_characters():
+    out = theme.icon("chevron") if "chevron" in theme._ICONS else theme.icon(next(iter(theme._ICONS)))
+    assert out.startswith("<svg") and 'aria-hidden="true"' in out
+
+
+def test_nav_groups_are_real_buttons():
+    src = (Path(theme.__file__).parent.parent / "app.py").read_text() + Path(theme.__file__).read_text()
+    assert "aria-expanded" in src and "Escape" in src
+    assert "<div class=\"navlink" not in src and "<div class='navlink" not in src

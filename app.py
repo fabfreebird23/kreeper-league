@@ -927,8 +927,8 @@ def _leaderboard_html(df) -> str:
         kept = bool(r["Kept"])
         is_fa = bool(r.get("FA"))
         cls = ' class="kept"' if kept else (' class="fa"' if is_fa else "")
-        badge = '<span class="kept-badge">kept</span>' if kept else ""
-        rk_badge = '<span class="rk-badge" title="rookie keeper">RK</span>' if r.get("Rookie") else ""
+        badge = '<span class="kept-badge">Kept</span>' if kept else ""
+        rk_badge = '<span class="rk-badge" title="rookie keeper">Rookie</span>' if r.get("Rookie") else ""
         v = int(r["Value"])
         vtxt = f"+{v}" if v >= 0 else str(v)
         team = '<span class="fa-tag">Free Agent</span>' if is_fa else r["Team"]
@@ -967,7 +967,7 @@ def render_team_boxes() -> None:
                      else _contract_cards_grid_html(df))
         st.markdown(
             f'<details class="team-details">'
-            f'<summary>Contracts — {m["name"]}</summary>'
+            f'<summary>{m["name"]}{theme.icon("chevron")}</summary>'
             f'<div class="team-details-body">{body}</div>'
             f'</details>',
             unsafe_allow_html=True,
@@ -1014,7 +1014,7 @@ def render_home() -> None:
     the real state."""
     forced = st.query_params.get("preview_phase")
     if forced in phase.PHASES:
-        st.info(f"👁️ Previewing the **{forced.replace('_', ' ')}** phase — "
+        st.info(f"Previewing the **{forced.replace('_', ' ')}** phase — "
                 f"remove `?preview_phase=` from the URL to see the real one.")
     ph = _current_phase()
     _tick = _tb_ticker_html()
@@ -1229,7 +1229,7 @@ _RISK_NOTE = ("Risk % = the chance a player misses the game or gets hurt in it: 
               "projects 0. An estimate, not a medical model; tags refresh daily.")
 # the long note lives in a hover / long-press tooltip, one short line on the page
 _RISK_TIP = (f'<span class="risk-tip" title="{_RISK_NOTE}">Risk % = chance he misses or gets hurt '
-             f'<b>&#9432;</b></span>')
+             f'</span>')
 
 
 @st.cache_data(ttl=30, show_spinner=False)
@@ -1391,27 +1391,27 @@ def _todo_html(me: str, adv: dict) -> str:
     wk = adv["week"]
     cards = []
     for i, o, gain in adv["swaps"][:3]:
-        cards.append(("&uarr;", f"Start {_pname(i)}, bench {_pname(o)}",
+        cards.append((theme.icon("up"), f"Start {_pname(i)}, bench {_pname(o)}",
                       f"Week {wk} &middot; worth <b>+{gain:.1f}</b> to your total.",
                       f"+{gain:.1f}", "points", ""))
     for h in adv["holes"]:
-        cards.append(("+", f"No {h} for Week {wk}",
+        cards.append((theme.icon("add"), f"No {h} for Week {wk}",
                       "Nobody on your roster can fill it. Claim one before waivers run Wednesday.",
                       "0.0", "projected", "bad"))
     if adv["byes"]:
-        cards.append(("&#9650;", f'Week {wk} takes {len(adv["byes"])} of yours',
+        cards.append((theme.icon("alert"), f'Week {wk} takes {len(adv["byes"])} of yours',
                       ", ".join(_pname(p) for p in adv["byes"]) + ".",
                       str(len(adv["byes"])), "on bye", "bad"))
     ctx_ = adv["ctx"]
     hurt = [(p, _risk(ctx_, p)) for p in adv["side"]["starters"] if p and p != "0"]
     hurt = sorted(((p, r) for p, r in hurt if r["level"] in ("high", "out")), key=lambda x: -(x[1]["pct"] or 0))
     if hurt:
-        cards.append(("+", f'{len(hurt)} starter{"s" if len(hurt) != 1 else ""} at real risk this week',
+        cards.append((theme.icon("alert"), f'{len(hurt)} starter{"s" if len(hurt) != 1 else ""} at real risk this week',
                       ", ".join(f'{_pname(p)} ({r["label"] or "—"}, {r["pct"]}%)' for p, r in hurt[:3])
                       + ". Line up a backup before he locks.",
                       f'{hurt[0][1]["pct"]}%', "risk", "bad"))
     if not cards:
-        cards.append(("&#10003;", f"Your Week {wk} lineup is the best one you have",
+        cards.append((theme.icon("check"), f"Your Week {wk} lineup is the best one you have",
                       "Nothing to change.", "", "", "good"))
     html = "".join(
         f'<div class="todo {c}{" hot" if (i == 0 and c != "good") else ""}"><span class="ic">{ic}</span><div><b>{t}</b><span>{s}</span></div>'
@@ -2013,7 +2013,7 @@ def render_live() -> None:
                 unsafe_allow_html=True)
     cur = season.current_week()
     if not cur:
-        st.info("🏈 Live scores show up here once the season kicks off.")
+        st.info("Live scores show up here once the season kicks off.")
         return
     me = _me()
     auto = st.toggle("Auto-refresh while a game is on", value=True, key="live_auto")
@@ -2080,7 +2080,7 @@ def render_matchup() -> None:
     if me is None:
         return
     if not cur:
-        st.info("🏈 Matchups show up here once the season kicks off.")
+        st.info("Matchups show up here once the season kicks off.")
         return
     aw = gameday.advice_week(cur, get_week_ctx(cur)["games"])
     adv = _advice(me, aw)
@@ -2368,20 +2368,20 @@ def render_keeper_outlook() -> None:
 
     notes = []
     for b in blocked[:1]:
-        notes.append(("&#8856;", f'{b["name"]} can\'t be kept in {nxt}',
+        notes.append((theme.icon("blocked"), f'{b["name"]} can\'t be kept in {nxt}',
                       f'{b["blocked"].replace("&middot;", "—")}. From here he\'s a rental, so his trade value only falls.',
                       "bad"))
     cheap = [r for r in keeps if (r["Value"] or 0) >= 25]
     if cheap:
-        notes.append(("&#9678;", ", ".join(r["name"] for r in cheap[:3]),
+        notes.append((theme.icon("star"), ", ".join(r["name"] for r in cheap[:3]),
                       "Cost a late pick and are worth an early one — build trades around them, don't sell them.",
                       "good"))
     nxt_out = next((r for r in rows if r["verdict"] == "next"), None)
     if nxt_out:
-        notes.append(("!", f'{nxt_out["name"]} is the first one out',
+        notes.append((theme.icon("next"), f'{nxt_out["name"]} is the first one out',
                       f'{nxt_out["Value"]:+d} value. If a keeper above gets hurt or traded, he\'s the replacement.',
                       ""))
-    notes.append(("$", f"A waiver add keeps at R{DRAFT_ROUNDS}",
+    notes.append((theme.icon("coin"), f"A waiver add keeps at R{DRAFT_ROUNDS}",
                   "So a mid-season breakout is the cheapest keeper there is. Every claim competes with the list below.",
                   "good"))
     st.markdown('<div class="eyebrow pad">What this changes now</div>' + "".join(
@@ -3405,7 +3405,7 @@ def _render_home_keepers_open() -> None:
     if deadline:
         st.caption((f"Submissions closed {deadline:%b %d, %Y · %-I:%M %p}."
                     if locked else
-                    f"⏳ Submissions close {deadline:%b %d, %Y · %-I:%M %p}."))
+                    f"Submissions close {deadline:%b %d, %Y · %-I:%M %p}."))
     log = storage.load_log(SEASON)
     if not log:
         st.caption("No keeper updates yet.")
@@ -3687,7 +3687,7 @@ def render_recent_trades() -> None:
         cards.append(
             f'<div class="tc"><div class="tc-h"><b>{na}</b><span>traded with</span><b>{nb}</b><em>{t["date"]}</em></div>'
             f'<div class="tc-c"><div><span class="tl">{na} gets</span>{chips(aa, t.get("pid_of", {}))}</div>'
-            f'<div class="tc-x">&#8644;</div><div><span class="tl">{nb} gets</span>{chips(ab, t.get("pid_of", {}))}</div></div></div>')
+            f'<div class="tc-x">{theme.icon("swap")}</div><div><span class="tl">{nb} gets</span>{chips(ab, t.get("pid_of", {}))}</div></div></div>')
     st.markdown('<div class="kx">' + "".join(cards) + '</div>', unsafe_allow_html=True)
 
 
@@ -3938,7 +3938,7 @@ def _tb_ticker_html(limit: int = 6) -> str:
             bits.append(f'<span>{who} <i>&middot; looking for a{"n" if x["want_pos"] == "RB" else ""} {x["want_pos"]}</i></span>')
     me = _me()
     href = "?p=inseason&g=trades&t=block" + (f"&me={me}" if me else "")
-    return f'{_TB_CSS}<a class="tbt" href="{href}" target="_self"><span class="l">ON THE BLOCK</span>{"".join(bits)}</a>'
+    return f'{_TB_CSS}<a class="tbt" href="{href}" target="_self"><span class="l">On the block</span>{"".join(bits)}</a>'
 
 
 def render_trade_block() -> None:
@@ -4210,8 +4210,8 @@ def render_mock_draft() -> None:
     rows = []
     for _, r in view.iterrows():
         keep = bool(r.get("Keeper"))
-        tag = (' <span class="kept-badge">KEEP</span>' if keep
-               else (' <span class="rk-badge">RK</span>' if r["Rookie"] else ""))
+        tag = (' <span class="kept-badge">Kept</span>' if keep
+               else (' <span class="rk-badge">Rookie</span>' if r["Rookie"] else ""))
         adp = "" if (keep or not r["ADP"]) else r["ADP"]
         tr = ' class="kept"' if keep else ""
         rows.append(
@@ -4225,7 +4225,7 @@ def render_mock_draft() -> None:
     st.markdown('<div class="neonwrap"><table class="lb lb-mock"><thead>' + head
                 + '</thead><tbody>' + "".join(rows) + '</tbody></table></div>',
                 unsafe_allow_html=True)
-    st.caption("**KEEP** = a kept player · **RK** = rookie.")
+    st.caption("Kept players sit in the round they cost. Rookies are this summer's class.")
 
 
 @st.cache_data(ttl=1800, show_spinner=False)
@@ -4271,7 +4271,7 @@ def _render_keeper_market_next() -> None:
     out = []
     for r in view:
         val = int(r["Value"])
-        rk = ' <span class="rk-badge">RK</span>' if r.get("Rookie") else ""
+        rk = ' <span class="rk-badge">Rookie</span>' if r.get("Rookie") else ""
         adp = f' &middot; {nxt} ADP #{r["adp"]}' if r["adp"] else ""
         out.append(
             f'<div class="mk">{_ph_img(r["_pid"], "xl-f")}<div class="mk-n"><b>{r["name"]}{rk}</b>'
@@ -4328,7 +4328,7 @@ def render_trade_targets() -> None:
     rows = []
     for _, r in view.iterrows():
         val = int(r["Value"])
-        rk = ' <span class="rk-badge">RK</span>' if r.get("Rookie") else ""
+        rk = ' <span class="rk-badge">Rookie</span>' if r.get("Rookie") else ""
         rows.append(
             f'<div class="mk">{_ph_img(r["_pid"], "xl-f")}<div class="mk-n"><b>{r["Player"]}{rk}</b>'
             f'<span>{r["Owner"]} &middot; {r["Pos"]} &middot; keep year {r["Keep Yr"]} &middot; ADP {r["ADP"]}</span></div>'
@@ -4419,7 +4419,7 @@ def _contract_card_html(row: pd.Series) -> str:
     if surplus is not None:
         cls = "surplus-pos" if surplus > 0 else ("surplus-neg" if surplus < 0 else "")
         sign = f"+{surplus}" if surplus > 0 else str(surplus)
-        badges.append(f'<span class="badge {cls}">{sign} KEEPER VALUE</span>')
+        badges.append(f'<span class="badge {cls}">{sign} keeper value</span>')
 
     if not eligible:
         note = "Not eligible to keep — clock's up or no pick left to use." if keep_year == "DONE" \
@@ -4481,7 +4481,7 @@ def render_my_keepers() -> None:
                    "The board is final — selections are read-only.")
         _last_summer(f"the locked {SEASON} keeper board")
     elif deadline:
-        st.caption(f"⏳ Submissions close **{deadline:%b %d, %Y · %-I:%M %p}**.")
+        st.caption(f"Submissions close **{deadline:%b %d, %Y · %-I:%M %p}**.")
 
     # Start on the team this device picked (masthead dropdown), if any.
     _names = list(NAME_TO_ID.keys())
@@ -4817,13 +4817,13 @@ def render_odds() -> None:
     body = []
     n = len(rows)
     for i, r in enumerate(rows):
-        tag = ('<span class="kept-badge">FAVORITE</span>' if i == 0 else
-               ('<span class="rk-badge">LONGSHOT</span>' if i >= n - 2 else ""))
+        tag = ('<span class="kept-badge">Favorite</span>' if i == 0 else
+               ('<span class="rk-badge">Longshot</span>' if i >= n - 2 else ""))
         keepers = ", ".join(r["Best"][:3]) or "—"
         body.append(
             f'<tr><td class="rk">{i+1}</td>'
             f'<td class="pl">{r["Team"]} {tag}</td>'
-            f'<td class="num" style="font-family:var(--font-display);font-weight:600;font-size:16px;color:var(--accent);">{r["Odds"]}</td>'
+            f'<td class="num" style="font-weight:600;">{r["Odds"]}</td>'
             f'<td class="num">{r["Win %"]}%</td>'
             f'<td class="num">{r["Record"]}</td>'
             f'<td class="num">{r["KeeperRk"]}/{n}</td>'
@@ -5333,10 +5333,10 @@ def render_rules() -> None:
         import datetime as _dt
         if _dt.datetime.now(deadline.tzinfo) > deadline:
             # this year's deadline has passed: point at next summer's
-            st.info(f"📌 Rule proposals for **{deadline.year + 1}** are due by next summer's keeper deadline "
+            st.info(f"Rule proposals for **{deadline.year + 1}** are due by next summer's keeper deadline "
                     f"(this year's was {deadline.strftime('%b %-d')}) and voted on at the {deadline.year + 1} draft.")
         else:
-            st.info(f"📌 Rule proposals are due by the keeper deadline "
+            st.info(f"Rule proposals are due by the keeper deadline "
                     f"(**{deadline.strftime('%b %-d, %Y')}**) and voted on at the draft.")
 
     for title, items in _RULES_SECTIONS:
@@ -5364,9 +5364,9 @@ def render_draft_capital() -> None:
         kval = sum(int(r.get("Value", 0)) for r in kr)
         net_future = (p27 - DRAFT_ROUNDS) + (p28 - DRAFT_ROUNDS)
         if net_future >= 2:
-            lean = '<span class="rk-badge">REBUILD</span>'
+            lean = '<span class="rk-badge">Rebuild</span>'
         elif net_future <= -2 or draftable <= 8:
-            lean = '<span class="kept-badge">WIN-NOW</span>'
+            lean = '<span class="kept-badge">Win-now</span>'
         else:
             lean = '<span style="color:var(--muted);">Balanced</span>'
         rows.append((config.manager_name(o), nk, kval, p26, draftable, p27, p28, lean, net_future))
@@ -5562,7 +5562,7 @@ def _no_season_yet(what: str) -> bool:
     table = get_standings()
     if any(r["weeks_played"] for r in table):
         return False
-    st.info(f"🏈 {what} shows up here once Week 1 is in the books.")
+    st.info(f"{what} shows up here once Week 1 is in the books.")
     return True
 
 
@@ -5609,7 +5609,7 @@ def render_standings() -> None:
     for r in table:
         rec = f'{r["wins"]}-{r["losses"]}' + (f'-{r["ties"]}' if r["ties"] else "")
         if r["rank"] == PLAYOFF_TEAMS + 1:
-            body.append(f'<div class="sr-cut"><span>PLAYOFF LINE &middot; TOP {PLAYOFF_TEAMS} MAKE THE BRACKET</span></div>')
+            body.append(f'<div class="sr-cut"><span>Playoff line &middot; top {PLAYOFF_TEAMS} make the bracket</span></div>')
         w = 18 + 82 * (r["points_for"] - lo) / span
         stk = r["streak"] or ""
         tag = ('<em class="sr-tag">leader</em>' if r["rank"] == 1 and played else
@@ -5689,7 +5689,7 @@ def render_power() -> None:
         body.append(
             f'<tr><td class="rk">{r["rank"]}</td>'
             f'<td class="pl">{config.manager_name(r["owner"])}</td>'
-            f'<td class="num" style="font-family:var(--font-display);font-weight:600;color:var(--accent);">{r["score"]}</td>'
+            f'<td class="num" style="font-weight:600;">{r["score"]}</td>'
             f'<td class="num">{r["win_pct"] * 100:.0f}%</td>'
             f'<td class="num">{r["points_for"]:.1f}</td>'
             f'<td class="num">{r["recent_avg"]:.1f}</td>'
@@ -5972,9 +5972,9 @@ def _masthead_right(current: str) -> str:
         total = season.regular_season_weeks()
         line = f'Week {wk} of {total}' if wk else "Kickoff"
         me = _me()
-        chip = (f'<span class="mechip" role="button" data-toggle="bb-pop-me">{_mgr_face(me, "mchip")}'
-                f'{_team_of(me)} <i>&#9662;</i></span>' if me else
-                '<span class="mechip" role="button" data-toggle="bb-pop-me">Pick your team <i>&#9662;</i></span>')
+        chip = (f'<span class="mechip" role="button" tabindex="0" data-toggle="bb-pop-me">{_mgr_face(me, "mchip")}'
+                f'{_team_of(me)} {theme.icon("chevron")}</span>' if me else
+                f'<span class="mechip" role="button" tabindex="0" data-toggle="bb-pop-me">Pick your team {theme.icon("chevron")}</span>')
         return f'<div class="mh-right"><div class="mh-meta">{SEASON} &middot; {line}</div>{chip}</div>'
     return _topbar_chip_html(current)
 
@@ -6069,9 +6069,7 @@ def _resolve_leaf(section: str, leaves_by_group: dict, default_g: str):
 
 def _stack(*renders) -> None:
     """One page made of several former pages, in order."""
-    for i, fn in enumerate(renders):
-        if i:
-            st.markdown('<div style="height:18px"></div>', unsafe_allow_html=True)
+    for fn in renders:
         fn()
 
 
@@ -6119,14 +6117,13 @@ def _group_popover_html(pop_id: str, section_label: str, groups: list,
                 f'<span class="lbl">{label}</span></a>')
 
     body = "".join(
-        f'<div class="bb-pop-group-label">{glabel}</div>'
-        + "".join(leaf_link(gk, k, label) for k, label in leaves_by_group[gk])
+        f'<div class="bb-pop-group"><div class="bb-pop-label">{glabel}</div>'
+        + "".join(leaf_link(gk, k, label) for k, label in leaves_by_group[gk]) + "</div>"
         for gk, glabel in groups
     )
     return (
-        f'<div class="bb-pop" id="bb-pop-{pop_id}">'
-        f'<div class="bb-pop-head"><span class="bb-pop-title">{section_label}</span></div>'
-        + body + '</div>'
+        f'<div class="bb-pop" id="bb-pop-{pop_id}" role="group" aria-label="{section_label}">'
+        f'<div class="bb-pop-groups">{body}</div></div>'
     )
 
 
@@ -6138,8 +6135,8 @@ def _me_popover_html() -> str:
         f'<a class="bb-pop-item{" leaf-active" if o == me else ""}" href="{_href_with(me=o)}" target="_self">'
         f'<span class="lbl">{m["name"]}</span><span class="sub">{m.get("team") or ""}</span></a>'
         for o, m in MANAGERS.items())
-    return ('<div class="bb-pop bb-pop-me" id="bb-pop-me"><div class="bb-pop-head">'
-            '<span class="bb-pop-title">Whose phone is this?</span></div>' + items + "</div>")
+    return ('<div class="bb-pop bb-pop-me" id="bb-pop-me" role="group" aria-label="Your team">'
+            '<div class="bb-pop-label">Whose phone is this?</div>' + items + "</div>")
 
 
 # Installed once per page load, in the PAGE's own JS realm (window.parent.eval),
@@ -6157,6 +6154,7 @@ _NAV_HANDLER_JS = r"""
   var KEY = 'kreeper_me';
   function closeAll(){
     document.querySelectorAll('.bb-pop').forEach(function(p){ p.classList.remove('on'); });
+    document.querySelectorAll('[data-toggle]').forEach(function(t){ t.setAttribute('aria-expanded', 'false'); });
     var sc = document.getElementById('bb-scrim'); if (sc) sc.classList.remove('on');
   }
   document.addEventListener('click', function(e){
@@ -6166,7 +6164,7 @@ _NAV_HANDLER_JS = r"""
       var pop = document.getElementById(tg.getAttribute('data-toggle'));
       var was = pop && pop.classList.contains('on');
       closeAll();
-      if (pop && !was) { pop.classList.add('on'); var sc = document.getElementById('bb-scrim'); if (sc) sc.classList.add('on'); }
+      if (pop && !was) { pop.classList.add('on'); tg.setAttribute('aria-expanded', 'true'); var sc = document.getElementById('bb-scrim'); if (sc) sc.classList.add('on'); }
       return;
     }
     if (e.target.id === 'bb-scrim') { closeAll(); return; }
@@ -6178,6 +6176,22 @@ _NAV_HANDLER_JS = r"""
     if (u.get('me')) { try { localStorage.setItem(KEY, u.get('me')); } catch(_) {} return; }
     var m = null; try { m = localStorage.getItem(KEY); } catch(_) {}
     if (m) { u.set('me', m); a.setAttribute('href', '?' + u.toString()); }
+  }, true);
+  // keyboard: Escape closes a sheet and returns to what opened it; Tab (or an
+  // arrow) from an open toggle goes into its sheet, which sits elsewhere in the
+  // page; Enter and Space work the team chip, a <span> Streamlit lets through
+  document.addEventListener('keydown', function(e){
+    var open = document.querySelector('.bb-pop.on');
+    var tg = e.target.closest && e.target.closest('[data-toggle]');
+    if (e.key === 'Escape' && open) {
+      closeAll();
+      var back = document.querySelector('[data-toggle="' + open.id + '"]'); if (back) back.focus();
+    } else if (open && tg && tg.getAttribute('data-toggle') === open.id && !e.shiftKey &&
+               (e.key === 'Tab' || e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      var first = open.querySelector('a'); if (first) { e.preventDefault(); first.focus(); }
+    } else if (tg && tg.tagName !== 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault(); tg.click();
+    }
   }, true);
 })();
 """
@@ -6214,8 +6228,10 @@ def render_bottom_bar() -> None:
         + ps_pop + is_pop + _me_popover_html() +
         '<div class="bottom-bar-wrap"><div class="bottom-bar">'
         f'<a class="navlink{active("home")}" href="?p=home" target="_self">Home</a>'
-        f'<div class="navlink{active("preseason")}" data-toggle="bb-pop-preseason">Pre-Season</div>'
-        f'<div class="navlink{active("inseason")}" data-toggle="bb-pop-inseason">In-Season</div>'
+        f'<button type="button" class="navlink{active("preseason")}" aria-expanded="false" '
+        'data-toggle="bb-pop-preseason">Pre-season</button>'
+        f'<button type="button" class="navlink{active("inseason")}" aria-expanded="false" '
+        'data-toggle="bb-pop-inseason">In-season</button>'
         '</div></div>'
     )
     # st.markdown silently strips <script> tags, so this can't live there.
