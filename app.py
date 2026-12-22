@@ -2694,8 +2694,7 @@ _PO_CSS = """<style>
 
 def _po_week():
     """The NFL week the playoff Home shows, or None for the regular Home:
-    the last regular-season week through the week after the final. Never
-    raises."""
+    the last regular-season week until the season ends. Never raises."""
     try:
         q = st.query_params
         if q.get("playoffs") == "0":
@@ -2704,8 +2703,8 @@ def _po_week():
             return int(q.get("po_week"))
         lo, hi = playoff_home.playoff_window(LEAGUE["sleeper_league_id"])
         cur = playoff_home.nfl_week()
-        if lo <= cur <= hi + 1:
-            return cur
+        if cur >= lo:
+            return min(cur, hi + 1)   # the final stays up until the season closes
         if q.get("playoffs") == "1":
             return lo + 1
     except Exception:  # noqa: BLE001
@@ -3298,9 +3297,9 @@ def _po_hero_html(cx, cur: int) -> str:
 
 
 def _render_playoff_home(me) -> bool:
-    """Home in playoff mode (the last regular-season week through the week
-    after the final, or previewed with ?playoffs=1). False, and Home shows
-    the regular Grid, when it isn't the playoffs or anything here fails."""
+    """Home in playoff mode (the last regular-season week until the season
+    ends, or previewed with ?playoffs=1). False when it isn't the playoffs or
+    anything here fails."""
     cur = _po_week()
     if cur is None:
         return False
@@ -3356,6 +3355,10 @@ def _render_home_in_season() -> None:
     lineup first (for whichever team this device picked — see _me), then the
     league-wide Home: every matchup, the money, power rankings, recent moves.
     With no team picked, the picker sits where your matchup would be.
+
+    From the first playoff week on, the playoff Home replaces all of that:
+    everything built on the regular season (your matchup, Game of the Week,
+    around the league, last week's review) is over and stays off the page.
     """
     table = get_standings()
     cur = season.current_week()
@@ -3369,6 +3372,25 @@ def _render_home_in_season() -> None:
     # before then, playoff odds as towers with last year's champ over them ----
     me = _me()
     po = _render_playoff_home(me)
+    playoffs_on = _po_regular_over()
+    if playoffs_on:
+        if not po:
+            st.info("The playoff brackets aren't loading right now. Give it a minute and reload.")
+    else:
+        _render_home_regular(me, cur, po)
+    _render_home_moves()
+
+
+def _po_regular_over() -> bool:
+    """True once Home is showing a playoff week (not the last regular-season
+    week, which still has games to follow)."""
+    wk = _po_week()
+    return wk is not None and wk > season.regular_season_weeks()
+
+
+def _render_home_regular(me, cur: int, po: bool) -> None:
+    """The regular-season Home under the masthead; `po` = the playoff preview
+    is already on top (the last regular-season week)."""
     if not po:
         _render_grid_hero()
 
@@ -3388,7 +3410,8 @@ def _render_home_in_season() -> None:
     # pages: FAAB Pot and Standings) ----
     _render_week_review(cur - 1)
 
-    # ---- recent moves ----
+
+def _render_home_moves() -> None:
     moves = get_recent_moves()
     if moves:
         st.markdown(theme.section_head('Recent <span class="g">Moves</span>',
