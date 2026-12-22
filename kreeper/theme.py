@@ -873,19 +873,19 @@ i.mf.gw-f{ width:40px; height:40px; border-color:var(--gold); }
   color:var(--teal); animation:kx-gain 2.4s ease-out both; }
 @keyframes kx-gain{ 0%{ opacity:0; transform:translateY(6px); } 15%,70%{ opacity:1; transform:none; } 100%{ opacity:0; } }
 /* manager cards: a tap, Enter or Space flips one (app._MOTION_JS) */
-.kx.mcards{ display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:16px; }
-.kx .mcard{ perspective:900px; height:290px; cursor:pointer; outline:none; }
+.kx.mcards{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; }
+.kx .mcard{ perspective:900px; height:392px; cursor:pointer; outline:none; }
 .kx .mcard:focus-visible .mc-f, .kx .mcard:focus-visible .mc-b{ box-shadow:0 0 0 2px var(--gold); }
 .kx .mc-in{ position:relative; width:100%; height:100%; transform-style:preserve-3d; transition:transform var(--slow) var(--ease); }
 .kx .mcard.on .mc-in{ transform:rotateY(180deg); }
 .kx .mc-f, .kx .mc-b{ position:absolute; inset:0; border-radius:12px; overflow:hidden; backface-visibility:hidden; -webkit-backface-visibility:hidden;
   border:1px solid var(--line); background:var(--panel); }
 .kx .mcard.me .mc-f, .kx .mcard.me .mc-b{ border-color:var(--gold); box-shadow:0 0 0 1px var(--gold); }
-.kx .mc-f img{ display:block; width:100%; height:72%; object-fit:cover !important; }
+.kx .mc-f img{ display:block; width:100%; height:calc(100% - 72px); object-fit:cover !important; }
 .kx .mc-ini{ display:flex; align-items:center; justify-content:center; height:72%; font-family:var(--font-display); font-style:normal; font-weight:600;
   font-size:64px; color:rgba(255,255,255,.75); background:var(--royal); }
 .kx .mc-rk{ position:absolute; top:8px; left:8px; font-family:var(--font-display); font-style:normal; font-weight:600; font-size:13px;
-  color:var(--accent-ink); background:var(--gold); padding:2px 8px; border-radius:6px; }
+  color:var(--ink); background:var(--bg); padding:2px 8px; border-radius:6px; }
 .kx .mc-ft{ padding:12px; }
 .kx .mc-ft b{ display:block; font-family:var(--font-display); font-weight:600; font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .kx .mc-ft small{ font-size:12px; color:var(--muted); }

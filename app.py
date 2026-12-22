@@ -5305,19 +5305,19 @@ _RULES_SECTIONS = [
                           "round they were drafted; year 2 moves up 3 rounds (or their ADP "
                           "round, manager's choice); year 3 costs their ADP round."),
         ("Rookie keepers", "Exempt from the 3-year clock and keepable for their whole career "
-                            "while in a rookie slot. They cost your LAST rounds (14, then 13, …)."),
+                            "while in a rookie slot. They cost your last rounds (14, then 13, …)."),
         ("Rookie → regular", "Converting a rookie keeper to a regular keeper costs a last-round "
-                              "pick and RESETS the 3-year clock to year 1."),
+                              "pick and resets the 3-year clock to year 1."),
         ("Undrafted pickups", "Keep at your latest available round. A player who was drafted in a "
                                "prior season (then dropped) keeps at their most recent drafted round."),
-        ("Trades carry provenance", "A traded keeper brings its round AND its year-clock to the new "
+        ("Trades carry provenance", "A traded keeper brings its round and its year-clock to the new "
                                      "owner — the chain follows the player, not the manager."),
         ("Must own the pick", "A keeper has to land on a pick you actually own. If you traded away "
                                "the cost round, it slots at your next-highest owned pick."),
     ]),
     ("Draft-Order Lottery", [
-        ("Playoff finish, 8th to 1st", "Reseeded 2026: lottery odds run off each team's FINAL PLAYOFF "
-                           "FINISH. 8th overall (the loser of the 7th-place game) gets the most balls, the "
+        ("Playoff finish, 8th to 1st", "Reseeded 2026: lottery odds run off each team's final playoff "
+                           "finish. 8th overall (the loser of the 7th-place game) gets the most balls, the "
                            "champion the fewest. The regular-season standings don't set the odds."),
         ("Ball weights", "25 / 22 / 19 / 14 / 10 / 6 / 3 / 1 for 8th, 7th, 6th, 5th, 4th, 3rd, 2nd and 1st."),
         ("Consolation bracket", "Pulls both ways: the 5th-place game winner takes what's left of the FAAB "
@@ -5325,14 +5325,14 @@ _RULES_SECTIONS = [
         ("Locks", "When both brackets' last games (weeks 16-17) are final."),
         ("Through 2025", "The odds ran 5th, 6th, 7th, 8th, then 1st to 4th: consolation teams first, the "
                           "best finisher of each group getting that group's better odds."),
-        ("Sets position directly", "Lottery rank 1 drafts 1st overall — this is a draft POSITION, "
+        ("Sets position directly", "Lottery rank 1 drafts 1st overall — this is a draft position, "
                                     "not a 'choose your slot' selection order."),
     ]),
     ("Money & Payouts", [
         ("Buy-in", f"${config.entry_fee():,.0f} per team "
                     f"(${config.entry_fee() * len(MANAGERS):,.0f} total entry pot)."),
         ("Entry pot", "Runner-up doubles their buy-in; the league champion takes the balance."),
-        ("FAAB pot", "Every dollar SPENT league-wide goes into the pot (changed 2026 — it used to be "
+        ("FAAB pot", "Every dollar spent league-wide goes into the pot (changed 2026 — it used to be "
                       "the unspent total)."),
         ("3rd place game", "The two teams that lose in round 1 of the championship bracket play each "
                             "other. The winner gets back exactly what they personally spent in FAAB."),
@@ -5340,7 +5340,7 @@ _RULES_SECTIONS = [
                        "that refund."),
     ]),
     ("Trades & Governance", [
-        ("Trade vetoes", "A trade is vetoed on a majority of the NON-AFFECTED parties (amended 2026 — "
+        ("Trade vetoes", "A trade is vetoed on a majority of the non-affected parties (amended 2026 — "
                           "article 1, section 4)."),
         ("Rule proposals", "Rules must be proposed by the keeper deadline and are voted on at the "
                             "draft for that league year."),
@@ -5355,16 +5355,16 @@ _RULES_SECTIONS = [
 _MINUTES = [
     ("2026 Draft", [
         "Reseed lottery odds by playoff results 8-1, best to worst; 3rd and 4th "
-        "place playoff teams play for a return of their FAAB balance. — PASSED",
+        "place playoff teams play for a return of their FAAB balance.",
         "Amend article 1 section 4: trade vetoes now pass on a majority of the "
-        "non-affected parties. — PASSED",
-        "The loser picks the meal for the draft. — PASSED",
+        "non-affected parties.",
+        "The loser picks the meal for the draft.",
         "Rules must be proposed at the keeper deadline for vote at the draft that "
-        "league year. — PASSED",
+        "league year.",
         "Payouts: 2nd place doubles their money; 3rd and 4th play for their FAAB "
         "back; 5th gets the remainder of the FAAB; 1st gets the balance of the "
-        "entry pot. — PASSED",
-        "One rule submission per general manager. — PASSED",
+        "entry pot.",
+        "One rule submission per general manager.",
     ]),
 ]
 
@@ -5922,7 +5922,7 @@ def _render_payouts(lid: str, pot: dict, heading: bool = True) -> None:
 
 def render_faab() -> None:
     st.markdown(theme.section_head(f'FAAB <span class="g">Pot</span>', page=True), unsafe_allow_html=True)
-    st.caption("Every dollar SPENT league-wide goes into the pot. The 3rd-place game's "
+    st.caption("Every dollar spent league-wide goes into the pot. The 3rd-place game's "
                "winner gets their own spend back; 5th place takes the rest.")
 
     lid = LEAGUE["sleeper_league_id"]
