@@ -2675,7 +2675,9 @@ _PO_CSS = """<style>
 .kpo .poh-t.gold:not(.tbd) b{color:var(--gold)}
 .kpo .poh-t.tbd b{color:var(--muted)}
 @media (max-width:760px){
- .kpo .pmy-g{grid-template-columns:minmax(0,1fr) 88px minmax(0,1fr);padding:12px;align-items:start}
+ .kpo .pmy-g{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:12px 16px;align-items:start}
+ .kpo .pmy-m{order:3;grid-column:1 / -1;grid-template-columns:auto minmax(0,1fr);gap:0 12px;text-align:left;align-items:center;border-top:1px solid var(--line);padding-top:12px}
+ .kpo .pmy-m b{grid-row:1 / 4}
  .kpo .pmy-s,.kpo .pmy-s:not(.me){grid-template-columns:1fr;text-align:left;gap:8px}.kpo .pmy-s:not(.me){text-align:right;justify-items:end}
  .kpo .pmy-s:not(.me) .pmy-ph{order:0}
  .kpo .pmy-ph{width:80px;height:80px}
@@ -3594,7 +3596,7 @@ def render_managers() -> None:
         cards.append(
             f'<div class="mcard{" me" if o == me else ""}" tabindex="0" role="button" aria-label="Flip {_team_of(o)}">'
             f'<div class="mc-in"><div class="mc-f"><em class="mc-rk">#{r["rank"]}</em>{front_img}'
-            f'<div class="mc-ft"><b>{_team_of(o)}</b><small>{_team_name(o)} &middot; {r["wins"]}&ndash;{r["losses"]}</small></div></div>'
+            f'<div class="mc-ft"><b>{_team_of(o)}</b><small>{_team_name(o)} &middot; {r["wins"]}&#8288;&ndash;&#8288;{r["losses"]}</small></div></div>'
             f'<div class="mc-b"><b class="mc-h">{_team_of(o)}</b>'
             + "".join(f'<div class="mc-row"><small>{k}</small><b>{v}</b></div>' for k, v in rows)
             + f'<small class="mc-note">{note}</small></div></div></div>')

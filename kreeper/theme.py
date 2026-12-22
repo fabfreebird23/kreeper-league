@@ -1143,7 +1143,7 @@ i.mf.gw-f{ width:40px; height:40px; border-color:var(--gold); }
   /* Live: no room beside the score, so the face goes and the names stay */
   .kx .mm-s i.mf.mm-mf{ display:none; }
   .kx .mm-s{ padding:12px; }
-  .kx .mcard{ height:264px; }
+  .kx .mcard{ height:280px; } .kx .mc-f img{ height:calc(100% - 84px); }
   .kx .xl{ grid-template-columns:34px 30px minmax(0,1fr) minmax(48px,max-content) 40px; }
   table.dt td{ padding:4px 6px; } table.dt td.wide{ display:none; } table.dt td.two i.ph{ display:inline; } table.dt td.two b{ white-space:nowrap; }
   .kx .khs{ grid-template-columns:32px minmax(0,1fr) 36px 34px 36px minmax(0,1fr); gap:4px; } .kx .xl-n i{ white-space:normal !important; } .kx .hn{ font-size:12px; } .kx .hp{ font-size:16px; white-space:nowrap; }
