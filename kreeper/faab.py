@@ -115,6 +115,15 @@ def projected_pot(league_id: Optional[str] = None) -> Dict[str, int]:
             "teams": len(budgets)}
 
 
+def split_range(pot: int, spent: Dict[str, int], can_finish_3rd: List[str]) -> Dict[str, tuple]:
+    """What the FAAB pot could still pay, before the brackets are final:
+    {"refund": (low, high), "rest": (low, high)}. The 3rd-place game's winner
+    gets back only what that team spent, never the pot; 5th takes what's left.
+    `can_finish_3rd` is every team that could still win that game."""
+    refunds = [min(pot, spent.get(o, 0)) for o in can_finish_3rd] or [0]
+    return {"refund": (min(refunds), max(refunds)), "rest": (pot - max(refunds), pot - min(refunds))}
+
+
 def pot_split(league_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """How the FAAB pot actually pays out, once the season is complete:
     {"pot", "third_place": {owner, refund}, "fifth_place": {owner, amount}}.
@@ -122,7 +131,8 @@ def pot_split(league_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
     The winners-bracket 3rd-place game's winner (bracket placement 3) takes
     back exactly their own spend; the consolation-bracket champion (placement
     1 of that bracket = 5th overall) takes the remainder. Returns None if
-    either bracket isn't fully decided yet.
+    either bracket isn't final yet: scores alone aren't enough, because they
+    name a leader while the last round is still being played.
 
     The refund is capped at the pot — it can't exceed what's actually in it
     (only reachable in a degenerate season where one team is nearly the sole
@@ -131,8 +141,11 @@ def pot_split(league_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
     from . import lottery
 
     league_id = league_id or config.league()["sleeper_league_id"]
-    wb = lottery._resolve_bracket_placements(sleeper.get_winners_bracket(league_id), league_id)
-    lb = lottery._resolve_bracket_placements(sleeper.get_losers_bracket(league_id), league_id)
+    wb, lb = sleeper.get_winners_bracket(league_id), sleeper.get_losers_bracket(league_id)
+    if not (lottery._placements_final(wb) and lottery._placements_final(lb)):
+        return None
+    wb = lottery._resolve_bracket_placements(wb, league_id)
+    lb = lottery._resolve_bracket_placements(lb, league_id)
     if not wb or not lb:
         return None
 
@@ -155,12 +168,15 @@ def entry_pot(league_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
     {"total", "entry_fee", "champion": {owner, amount}, "runner_up": {...}}.
 
     2nd place doubles their buy-in; the champion takes the balance. Returns
-    None if the championship bracket isn't decided yet.
+    None if the championship bracket isn't final yet.
     """
     from . import lottery
 
     league_id = league_id or config.league()["sleeper_league_id"]
-    wb = lottery._resolve_bracket_placements(sleeper.get_winners_bracket(league_id), league_id)
+    wb = sleeper.get_winners_bracket(league_id)
+    if not lottery._placements_final(wb):
+        return None
+    wb = lottery._resolve_bracket_placements(wb, league_id)
     if not wb:
         return None
 

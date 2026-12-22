@@ -2768,8 +2768,7 @@ def _po_ctx(state: dict, me) -> dict:
     # who can still finish 3rd decides what's left of the FAAB pot for 5th
     third = state["honors"].get("third")
     can3 = [third] if third else [o for o in state["winners"] if place.get(o, {}).get(3, 0) > 0] or state["winners"]
-    refunds = [money["spent"].get(o, 0) for o in can3] or [0]
-    rest = (max(0, money["pot"] - max(refunds)), max(0, money["pot"] - min(refunds)))
+    rest = faab.split_range(money["pot"], money["spent"], can3)["rest"]
     lot, locked, wbf = {}, None, {}
     try:  # the lottery is a bonus: never take the playoff Home down over it
         wbf = lottery.weight_by_finish(SEASON)
@@ -5899,11 +5898,20 @@ def _render_payouts(lid: str, pot: dict, heading: bool = True) -> None:
         st.markdown(theme.section_head('Year-End Payouts', 'entry pot &middot; FAAB pot'), unsafe_allow_html=True)
     if split is None or entry is None:
         st.caption("Winners are named here once both brackets finish.")
+        # 3rd place gets back only their own spend, so there's no figure until
+        # the brackets say which two teams play for it
+        third = ((_bracket_now() or {}).get("games") or {}).get("third") or {}
+        pair = [o for o in (third.get("a"), third.get("b")) if o]
+        refund, rest, sub3 = "own spend", "remainder", "gets back only the FAAB they spent themselves"
+        if len(pair) == 2:
+            spent = {o: int(b["spent"]) for o, b in faab.team_budgets(lid).items()}
+            rng = faab.split_range(pot["pot"], spent, pair)
+            refund, rest = (f"${lo:,}" if lo == hi else f"${lo:,}–${hi:,}" for lo, hi in (rng["refund"], rng["rest"]))
+            sub3 += ": " + " or ".join(f"{_first(o)} ${spent.get(o, 0):,}" for o in pair)
         rows = [
-            _payout_row("FAAB Pot", "3rd-place game winner",
-                        f'${pot["pot"]:,}', "gets their own FAAB spend back", theme.TEAL),
+            _payout_row("FAAB Pot", "3rd-place game winner", refund, sub3, theme.TEAL),
             _payout_row("FAAB Pot", "5th place (consolation champion)",
-                        "remainder", "whatever's left after that refund", theme.PURPLE),
+                        rest, f'the rest of the ${pot["pot"]:,} pot after that refund', theme.PURPLE),
             _payout_row("Entry Pot", "League champion",
                         f'${entry_total - fee * 2:,.0f}', f"balance of the ${entry_total:,.0f} pot", theme.AMBER),
             _payout_row("Entry Pot", "Runner-up",
