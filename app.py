@@ -2647,7 +2647,7 @@ _PO_CSS = """<style>
 .kpo .ptr.me{background:var(--gold-soft)}
 .kpo .ptr b.sd{font:600 16px var(--font-display);color:var(--muted)}
 .kpo .ptr .nm{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}.kpo .ptr .nm i.pof{width:28px;height:28px}
-.kpo .ptr .nm b{font-weight:600;overflow:hidden;text-overflow:ellipsis}.kpo .ptr .nm small{color:var(--muted)}
+.kpo .ptr .nm b{font-weight:600;overflow:hidden;text-overflow:ellipsis}.kpo .ptr .nm small{font-size:12px;color:var(--muted)}
 .kpo .ptr.me .nm b{color:var(--gold)}
 .kpo .ptr .st{font:400 12px var(--font-body);white-space:nowrap;color:var(--muted)}.kpo .ptr .st.title{color:var(--ink)}
 .kpo .bar{display:block;height:4px;border-radius:6px;background:var(--panel2);overflow:hidden}.kpo .bar i{display:block;height:100%;background:var(--bar)}
