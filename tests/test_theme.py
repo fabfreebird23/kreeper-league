@@ -1,0 +1,58 @@
+"""Guards on the site's look: the rules that are easy to break one line at a
+time (another typeface, 9px text, pale grey on black)."""
+import re
+from pathlib import Path
+
+from kreeper import theme
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = (ROOT / "app.py").read_text()
+SHEETS = theme.CSS + APP + (ROOT / "kreeper" / "playoffs_view.py").read_text()
+
+
+def _token(name):
+    return re.search(rf"--{name}:(#[0-9a-f]{{6}})", theme.CSS).group(1)
+
+
+def _contrast(a, b):
+    def lum(h):
+        c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        c = [v / 12.92 if v <= .03928 else ((v + .055) / 1.055) ** 2.4 for v in c]
+        return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]
+    hi, lo = sorted((lum(a), lum(b)), reverse=True)
+    return (hi + .05) / (lo + .05)
+
+
+def test_text_tokens_read_on_every_surface():
+    for text in ("ink", "muted", "dim", "gold", "teal", "amber", "red", "blue"):
+        for surface in ("bg", "panel", "panel2"):
+            assert _contrast(_token(text), _token(surface)) >= 4.5, (text, surface)
+    assert _contrast(_token("accent-ink"), _token("gold")) >= 4.5
+    assert _contrast(_token("on-royal"), _token("royal")) >= 4.5
+
+
+def test_three_typefaces():
+    faces = set(re.findall(r"family=([A-Za-z+]+)", theme.CSS))
+    assert faces == {"Inter", "Oswald", "Anton"}
+    assert not re.search(r"Playfair|Roboto Mono", SHEETS)
+
+
+def test_no_text_under_12px():
+    small = [s for s in re.findall(r"font-size:([\d.]+)px", SHEETS) if float(s) < 12 and s != "7"]
+    assert small == []   # 7px is the FAAB chart's viewBox unit, ~12px on screen
+
+
+def test_markdown_text_colour_is_inherited():
+    """A blanket `span{color:… !important}` is what whited out the gold buttons."""
+    assert not re.search(r'stMarkdownContainer"\] (p|span|li)\s*[,{][^}]*!important', theme.CSS)
+
+
+def test_every_css_variable_used_is_defined():
+    defined = set(re.findall(r"(--[\w-]+)\s*:", SHEETS))
+    assert set(re.findall(r"var\((--[\w-]+)", SHEETS)) <= defined
+
+
+def test_stat_html_leaves_out_what_it_is_not_given():
+    assert theme.stat_html("$5", "Pot") == '<div class="stat"><span>Pot</span><b>$5</b></div>'
+    full = theme.stat_html("+190", "Favorite", "Chase", "win")
+    assert "<small>win</small>" in full and "<i>Chase</i>" in full

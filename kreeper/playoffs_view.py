@@ -15,46 +15,46 @@ from typing import Callable, Optional
 import streamlit as st
 
 CSS = """<style>
-.po-strip{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;padding:6px 2px 12px;margin:0 0 12px;border-bottom:1px solid var(--line)}
-.po-sf{display:inline-flex;align-items:baseline;gap:6px;font-size:13px;color:var(--muted);white-space:nowrap}
-.po-sf b{font-family:var(--font-display);font-weight:600;font-size:19px;color:var(--ink)}
+.po-strip{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px;padding:8px 2px 12px;margin:0 0 12px;border-bottom:1px solid var(--line)}
+.po-sf{display:inline-flex;align-items:baseline;gap:8px;font-size:13px;color:var(--muted);white-space:nowrap}
+.po-sf b{font-family:var(--font-display);font-weight:600;font-size:20px;color:var(--ink)}
 .po-sf b.g{color:var(--teal)} .po-sf b.a{color:var(--amber)} .po-sf b.d{color:var(--red)}
 .po-sf i{font-style:normal;opacity:.75;font-size:12px}
-.po-box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;max-width:820px}
-.po-k{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
-.po-seeds{display:flex;gap:6px;align-items:flex-end;height:118px;margin-top:10px}
+.po-box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;max-width:820px}
+.po-k{font-family:var(--font-body);font-size:12px;color:var(--muted)}
+.po-seeds{display:flex;gap:8px;align-items:flex-end;height:118px;margin-top:12px}
 .po-sd{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
-.po-sd i{display:block;width:100%;border-radius:5px 5px 2px 2px;background:var(--muted);opacity:.45}
+.po-sd i{display:block;width:100%;border-radius:6px 6px 6px 6px;background:var(--muted);opacity:.45}
 .po-sd.in i{background:var(--teal);opacity:.9}
 .po-sd.zero i{background:var(--line);opacity:1}
 .po-sd.top b{color:var(--ink)}
-.po-sd b{font-family:var(--mono);font-size:10px;font-weight:600;color:var(--muted)}
-.po-sd span{font-family:var(--mono);font-size:10px;color:var(--muted)}
-.po-cap{font-size:12.5px;color:var(--muted);margin-top:8px}
+.po-sd b{font-family:var(--font-body);font-size:12px;font-weight:600;color:var(--muted)}
+.po-sd span{font-family:var(--font-body);font-size:12px;color:var(--muted)}
+.po-cap{font-size:12px;color:var(--muted);margin-top:8px}
 .po-cap b{color:var(--ink)}
-.po-strip2{display:grid;gap:6px;max-width:820px;margin-top:8px}
-.po-wk{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 2px 6px;display:flex;flex-direction:column;align-items:center;gap:3px;height:118px;justify-content:flex-end;min-width:0}
+.po-strip2{display:grid;gap:8px;max-width:820px;margin-top:8px}
+.po-wk{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 2px 8px;display:flex;flex-direction:column;align-items:center;gap:4px;height:118px;justify-content:flex-end;min-width:0}
 .po-wk.big{border-color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber)}
-.po-wk span{font-family:var(--mono);font-size:9.5px;color:var(--muted);order:-2;margin-bottom:auto}
+.po-wk span{font-family:var(--font-body);font-size:12px;color:var(--muted);order:-2;margin-bottom:auto}
 .po-wk b{font-family:var(--font-display);font-weight:600;font-size:16px;order:-1}
-.po-wk i{display:block;width:58%;border-radius:3px;opacity:.6}
-.po-wk em{font-style:normal;font-size:9.5px;color:var(--muted);max-width:92%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.po-wk i{display:block;width:58%;border-radius:6px;opacity:.6}
+.po-wk em{font-style:normal;font-size:12px;color:var(--muted);max-width:92%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .po-g{color:var(--teal)} .po-a{color:var(--amber)} .po-d{color:var(--red)}
 .po-wk i.po-g{background:var(--teal)} .po-wk i.po-a{background:var(--amber)} .po-wk i.po-d{background:var(--red)}
-.po-big{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--amber);border-radius:12px;padding:10px 13px;margin-top:10px;max-width:820px}
-.po-big .po-k{color:var(--amber)} .po-big .po-k b{color:var(--ink);font-weight:600;margin-left:6px}
-.po-big div{font-size:13px;color:var(--muted);margin-top:5px;line-height:1.5}
+.po-big{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--amber);border-radius:12px;padding:12px 12px;margin-top:12px;max-width:820px}
+.po-big .po-k{color:var(--amber)} .po-big .po-k b{color:var(--ink);font-weight:600;margin-left:8px}
+.po-big div{font-size:13px;color:var(--muted);margin-top:4px;line-height:1.5}
 .po-big div b{color:var(--ink)}
 .po-t{width:100%;border-collapse:collapse;font-size:13px}
-.po-t th{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:right;font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}
+.po-t th{font-family:var(--font-body);font-size:12px;color:var(--muted);text-align:right;font-weight:600;padding:8px 8px;border-bottom:1px solid var(--line)}
 .po-t th:first-child,.po-t td:first-child{text-align:left}
-.po-t td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;color:var(--ink)}
-.po-t tr.me td{font-weight:700}
+.po-t td{padding:8px 8px;border-bottom:1px solid var(--line);text-align:right;color:var(--ink)}
+.po-t tr.me td{font-weight:600}
 .po-t tr.cut td{border-bottom:2px solid var(--amber)}
-.po-t .chip{font-size:10.5px;padding:2px 7px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
+.po-t .chip{font-size:12px;padding:2px 8px;border-radius:6px;border:1px solid var(--line);white-space:nowrap}
 .po-t .chip.easy{color:var(--teal);border-color:var(--teal)} .po-t .chip.hard{color:var(--red);border-color:var(--red)}
-.po-note{font-size:12px;color:var(--muted);margin:6px 0 2px;line-height:1.5;max-width:90ch}
-@media (max-width:760px){.po-sf + .po-sf::before{display:none}.po-wk{height:104px}.po-wk em{font-size:8.5px}}
+.po-note{font-size:12px;color:var(--muted);margin:8px 0 2px;line-height:1.5;max-width:90ch}
+@media (max-width:760px){.po-sf + .po-sf::before{display:none}.po-wk{height:104px}.po-wk em{font-size:12px}}
 </style>"""
 
 
