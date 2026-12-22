@@ -897,8 +897,9 @@ i.mf.gw-f{ width:40px; height:40px; border-color:var(--gold); }
 .kx .mc-ft{ padding:12px; }
 .kx .mc-ft b{ display:block; font-family:var(--font-display); font-weight:600; font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .kx .mc-ft small{ font-size:12px; color:var(--muted); }
-.kx .mc-b{ transform:rotateY(180deg); padding:16px; display:flex; flex-direction:column; gap:8px; background:var(--panel2); }
-.kx .mc-h{ font-family:var(--font-display); font-weight:600; font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.kx .mc-b{ transform:rotateY(180deg); padding:12px 16px; display:flex; flex-direction:column; gap:4px; background:var(--panel2); }
+.kx .mcard{ border-radius:12px; }
+.kx .mc-h{ flex:none; font-family:var(--font-display); font-weight:600; font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .kx .mc-row{ display:flex; justify-content:space-between; align-items:baseline; gap:8px; border-bottom:1px solid rgba(255,255,255,.12); padding-bottom:4px; }
 .kx .mc-row small{ font-size:12px; color:var(--on-royal); } .kx .mc-row b{ font-family:var(--font-display); font-weight:600; font-size:16px; color:var(--gold); text-align:right; }
 .kx .mc-note{ margin-top:auto; font-size:12px; color:var(--on-royal); }
