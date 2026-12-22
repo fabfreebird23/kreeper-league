@@ -5367,8 +5367,10 @@ def render_votes() -> None:
     motions = data.get("motions", [])
     ballots = data.get("ballots", {})
 
+    # Start on the team this device picked (masthead dropdown), if any.
+    _mine = _me()
     who = st.selectbox("Voting as", [config.manager_name(o) for o in MANAGERS],
-                        key="vote_as")
+                        index=list(MANAGERS).index(_mine) if _mine else 0, key="vote_as")
     me = NAME_TO_ID.get(who)
 
     open_motions = [m for m in motions if m.get("status", "open") == "open"]
