@@ -71,7 +71,7 @@ html, body, .stApp{ font-family:var(--font-body); color:var(--ink); font-variant
 [data-baseweb="checkbox"], .stApp button, .stApp input, .stApp textarea{ font-family:var(--font-body); }
 /* every column of figures on the site lines up without a monospace face */
 table.lb td, table.lb th, .num, .stat b, .mu-pts, .po-amt, .tl-n,
-.burn-key b{ font-variant-numeric:tabular-nums;
+.burn-svg text{ font-variant-numeric:tabular-nums;
   font-feature-settings:"tnum" 1; }
 /* Text colour is inherited, not forced: a rule here that painted every
    markdown <p> and <span> --ink !important is what put white text on gold
@@ -181,6 +181,8 @@ table.lb td{ height:var(--row); padding:4px 12px; vertical-align:middle; }
 table.lb :is(th, td):first-child{ padding-left:4px; }
 table.lb tr:hover td{ background:rgba(255,255,255,.03); }
 table.lb tr.kept td{ background:var(--gold-soft); }
+/* two or three short columns: keep the number near the name it belongs to */
+table.lb.narrow{ max-width:720px; }
 table.lb td.rk{ font-family:var(--font-display); font-weight:600; font-size:16px; color:var(--muted); width:40px; }
 table.lb td.pl{ font-weight:600; }
 table.lb td.pl img{ filter:grayscale(1); }
@@ -201,7 +203,7 @@ __NUMHEADS__{ text-align:right; }
 .p-QB{background:var(--amber);} .p-RB{background:var(--teal);} .p-WR{background:var(--blue);} .p-TE{background:var(--accent);}
 
 /* team line-cards: colored strip header + spacious keeper rows */
-.kcards{ display:grid; grid-template-columns:repeat(2,1fr); gap:16px; }
+.kcards{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
 .kcard{ border:1px solid var(--line); border-radius:8px; background:var(--panel); overflow:hidden; }
 .kcard{ padding:12px 16px; }
 .kcard h4{ font-family:var(--font-body); font-weight:400; font-size:12px; line-height:1.4; margin:0; padding:0; color:var(--muted); }
@@ -225,16 +227,11 @@ __NUMHEADS__{ text-align:right; }
 /* FAAB burn-down chart */
 .burn-wrap{ background:var(--panel); border:1px solid var(--line); border-radius:12px;
   padding:16px 16px 12px; margin-bottom:16px; }
-.burn-svg{ width:100%; height:auto; display:block; }
-.burn-svg text{ font-size:7px; fill:var(--muted); }   /* in viewBox units: ~12px at full width */
-@media (max-width:760px){ .burn-svg text{ font-size:25px; } .burn-svg{ overflow:visible; } .burn-wrap{ padding:20px 20px 12px 28px; } }
-.burn-legend{ display:flex; flex-wrap:wrap; gap:12px; margin-top:12px; padding-top:12px;
-  border-top:1px solid var(--line); }
-.burn-key{ display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted);
-  white-space:nowrap; }
-.burn-key.on{ color:var(--ink); font-weight:600; }
-.burn-key b{ font-family:var(--font-display); font-weight:var(--display-wt); color:var(--ink); }
-.burn-dot{ width:9px; height:9px; border-radius:6px; flex:0 0 auto; }
+.burn-svg{ width:100%; height:auto; display:block; } .burn-svg.phone{ display:none; }
+.burn-svg text{ font-size:12px; fill:var(--muted); } .burn-svg text.on{ fill:var(--gold); font-weight:600; }
+.burn-svg .g{ stroke:var(--line); } .burn-svg .l{ fill:none; stroke:var(--dim); stroke-width:1.5; stroke-linejoin:round; }
+.burn-svg .l.on{ stroke:var(--gold); stroke-width:3; }
+@media (max-width:760px){ .burn-svg.wide{ display:none; } .burn-svg.phone{ display:block; } .burn-wrap{ padding:12px 0 !important; } }
 
 /* weekly scoreboard cards */
 .matchups{ display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:12px; }
@@ -287,7 +284,7 @@ __NUMHEADS__{ text-align:right; }
   margin-bottom:16px; }
 .payout-row{ display:flex; align-items:center; gap:16px; background:var(--panel);
   border:1px solid var(--line); border-radius:12px; padding:16px 16px; }
-.payout-row .po-amt{ font-family:var(--font-display); font-weight:var(--display-wt); font-size:28px; line-height:1; white-space:nowrap; }
+.payout-row .po-amt{ color:var(--ink);  font-family:var(--font-display); font-weight:var(--display-wt); font-size:28px; line-height:1; white-space:nowrap; }
 .payout-row .po-lbl{ font-size:12px; color:var(--muted); }
 .payout-row .po-who{ font-size:14px; font-weight:600; color:var(--ink); margin-top:2px; line-height:1.2; }
 .payout-row .po-sub{ font-size:12px; color:var(--muted); margin-top:2px; line-height:1.3; }
@@ -465,8 +462,8 @@ span.mechip{ cursor:pointer; user-select:none; }
 
   /* compact custom tables */
   table.lb{ font-size:13px; }
-  table.lb th{ padding:4px 6px; }
-  table.lb td{ padding:4px 6px; }
+  table.lb th{ padding:4px 4px; }
+  table.lb td{ padding:4px 4px; }
   table.lb td.pl{ white-space:nowrap; }
   .hs{ width:22px; height:22px; margin-right:4px; }
   table.lb td.rk{ width:24px; }
@@ -479,7 +476,7 @@ span.mechip{ cursor:pointer; user-select:none; }
   .lb-odds th:nth-child(8), .lb-odds td:nth-child(8){ display:none; }
 
   /* team line-cards: single column */
-  .kcards{ grid-template-columns:1fr; gap:8px; }
+  .kcards{ grid-template-columns:repeat(2,minmax(0,1fr)); }
 
   /* contract cards: single column */
   .contract-grid{ grid-template-columns:1fr; }
@@ -968,7 +965,7 @@ i.mf.gw-f{ width:40px; height:40px; border-color:var(--gold); }
 .kx .sr-b em{ position:absolute; left:calc(100% + 12px); top:50%; transform:translateY(-50%); font-style:normal; font-size:13px; color:var(--ink); }
 [data-testid="stMarkdownContainer"] .kx .sr-k{ font-size:12px; text-align:center; padding:4px 0; border-radius:6px;
   border:1px solid var(--line); color:var(--dim) !important; }
-[data-testid="stMarkdownContainer"] .kx .sr-k.w{ color:var(--gold) !important; border-color:rgba(212,177,94,.5); }
+[data-testid="stMarkdownContainer"] .kx .sr-k.w{ color:var(--ink) !important; }
 .kx .sr-cut{ border-top:2px solid var(--gold); margin:4px 0; padding-top:4px; }
 [data-testid="stMarkdownContainer"] .kx .sr-cut span{ font-size:12px; color:var(--muted) !important; }
 /* the to-do list: quiet, the first that needs you on royal */
@@ -1050,7 +1047,7 @@ i.mf.gw-f{ width:40px; height:40px; border-color:var(--gold); }
 .kx .mk-b{ height:8px; background:var(--panel2); border-radius:6px; overflow:hidden; } .kx .mk-b i{ display:block; height:100%; background:var(--bar); }
 .kx .mk-b i.neg{ display:none; }
 .kx .mk em{ font-style:normal; font-weight:600; font-family:var(--font-display); font-size:20px; color:var(--ink); text-align:right; } .kx .mk em.neg{ color:var(--dim); }
-.kx .sp{ display:grid; grid-template-columns:minmax(0,150px) 1fr 50px 130px; gap:12px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); }
+.kx .sp{ display:grid; grid-template-columns:minmax(0,150px) 1fr 50px 200px; gap:12px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); }
 .kx .sp b{ font-family:var(--font-display); font-weight:500; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .kx .sp.me b{ color:var(--gold); }
 .kx .sp-b{ height:8px; background:var(--panel2); border-radius:6px; display:flex; overflow:hidden; }
 .kx .sp-b i.live{ background:var(--bar); } .kx .sp.me .sp-b i.live{ background:var(--gold); } .kx .sp-b i.dead{ background:var(--bar-dim); }
@@ -1085,7 +1082,9 @@ i.mf.gw-f{ width:40px; height:40px; border-color:var(--gold); }
   .kx .mm{ grid-template-columns:1fr 70px 1fr; } .kx .mm-f{ display:none; } .kx .mm-s b{ font-size:20px; } .kx .mm-m b{ font-size:20px; }
   :is(.kx .hn, .kx .mm-s span) s{ display:inline; } :is(.kx .hn, .kx .mm-s span) u{ display:none; } .kx .hh{ display:none; } .kx .he{ grid-template-columns:1fr; }
   .kx .tc-c{ grid-template-columns:1fr; } .kx .tc-x{ display:none; }
-  .kx .sp{ grid-template-columns:80px 1fr 40px; } .kx .sp span{ display:none; }
+  .kx .sp{ grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; } .kx .sp em{ grid-row:1; grid-column:2; } .kx .sp-b{ grid-row:2; grid-column:1 / -1; } .kx .sp span{ grid-row:3; grid-column:1 / -1; }
+  .kx.chs{ grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; } .kx .ch{ padding:12px; } .kx .ch em{ font-size:20px; } .kx .ch b{ font-size:14px; line-height:1.3; }
+  table.lb th{ white-space:normal; vertical-align:bottom; }
   .kx .lt{ grid-template-columns:28px minmax(0,1fr) 70px 50px; }
 }
 
@@ -1111,6 +1110,7 @@ i.mf.gw-f{ width:40px; height:40px; border-color:var(--gold); }
 .motion .mo-head{ font-family:var(--font-display) !important; font-weight:500 !important; font-size:16px !important; }
 /* recent moves: two columns of short rows, so a name and its bid stay together */
 .mvs{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr)); gap:0 48px; }
+.mvs.top{ align-items:start; }
 .mv{ display:flex; justify-content:space-between; align-items:center; gap:16px; min-height:52px; padding:4px 0; border-bottom:1px solid var(--line);
   font-size:14px; line-height:1.4; color:var(--ink); }
 .mv b{ font-weight:600; } .mv b .pos{ display:inline; margin-left:4px; font-size:12px; font-weight:400; color:var(--muted); } .mv span:not(.pos){ display:block; font-size:12px; color:var(--muted); } .mv .r{ text-align:right; white-space:nowrap; }
@@ -1260,83 +1260,59 @@ def stat_html(value: str, label: str, sub: str = "", unit: str = "") -> str:
     return (f'<div class="stat"><span>{label}</span><b>{value}{u}</b>'
             + (f'<i>{sub}</i>' if sub else "") + '</div>')
 
-_BURN_PALETTE = ["#6fa0ee", "#d4b15e", "#7fd8b4", "#ff8fa3",
-                 "#b79be8", "#f3f3f4", "#e8894a", "#7f8794"]
-
-def burndown_svg(data: dict, names: dict, highlight: str | None = None,
-                  width: int = 720, height: int = 300) -> str:
-    """Cumulative FAAB spend as a hand-built line chart — one line per team,
-    rising toward the budget ceiling as the pot fills.
-
-    `data` is kreeper.faab.burndown()'s shape; `names` maps owner_id ->
-    display name. `highlight` (an owner_id) draws that team thicker and
-    leaves everyone else dimmed, so a single line can be followed out of a
-    tangle of eight.
-
-    Hand-built rather than a charting lib to stay on the site's own palette
-    and inherit its CSS.
-    """
+def _burn_chart(data: dict, names: dict, hot: str | None, width: int, height: int, cls: str) -> str:
     weeks, budget, teams = data["weeks"], data["budget"], data["teams"]
-    if not weeks or not teams:
-        return ""
-
-    pad_l, pad_r, pad_t, pad_b = 60, 12, 14, 26
-    plot_w = width - pad_l - pad_r
-    plot_h = height - pad_t - pad_b
+    pad_l, pad_r, pad_t, pad_b = 40, 104, 14, 26
+    plot_w, plot_h = width - pad_l - pad_r, height - pad_t - pad_b
     n = max(1, len(weeks) - 1)
     ceiling = max(budget, max((t["total"] for t in teams), default=0)) or 1
 
     def x(i):
-        return pad_l + (plot_w * i / n)
+        return pad_l + plot_w * i / n
 
     def y(v):
-        return pad_t + plot_h - (plot_h * min(v, ceiling) / ceiling)
+        return pad_t + plot_h - plot_h * min(v, ceiling) / ceiling
 
-    parts = [f'<svg class="burn-svg" viewBox="0 0 {width} {height}" '
-             f'preserveAspectRatio="xMidYMid meet" role="img" '
+    parts = [f'<svg class="burn-svg {cls}" viewBox="0 0 {width} {height}" role="img" '
              f'aria-label="Cumulative FAAB spend by week">']
-
-    # horizontal gridlines + dollar axis
     for frac in (0, 0.25, 0.5, 0.75, 1.0):
         gy = y(ceiling * frac)
-        parts.append(f'<line x1="{pad_l}" y1="{gy:.1f}" x2="{width - pad_r}" y2="{gy:.1f}" '
-                     f'stroke="rgba(255,255,255,.08)" stroke-width="1"/>')
-        parts.append(f'<text x="{pad_l - 8}" y="{gy + 3.5:.1f}" text-anchor="end" '
-                     f'>${int(ceiling * frac)}</text>')
-    # the budget ceiling itself, called out
-    parts.append(f'<line x1="{pad_l}" y1="{y(budget):.1f}" x2="{width - pad_r}" y2="{y(budget):.1f}" '
-                 f'stroke="rgba(255,255,255,.28)" stroke-width="1" stroke-dasharray="4 4"/>')
-
-    # week axis — label sparsely so they never collide
-    step = max(1, len(weeks) // 8)
+        parts.append(f'<line class="g" x1="{pad_l}" y1="{gy:.1f}" x2="{width - pad_r}" y2="{gy:.1f}"/>'
+                     f'<text x="{pad_l - 8}" y="{gy + 4:.1f}" text-anchor="end">${int(ceiling * frac)}</text>')
+    step = max(1, -(-len(weeks) // (plot_w // 44)))
     for i, wk in enumerate(weeks):
-        if i % step == 0 or i == len(weeks) - 1:
-            parts.append(f'<text x="{x(i):.1f}" y="{height - 8}" text-anchor="middle" '
-                         f'>{wk}</text>')
+        if i % step == 0:
+            parts.append(f'<text x="{x(i):.1f}" y="{height - 6}" text-anchor="middle">{"wk " if i == 0 else ""}{wk}</text>')
+    # names sit at the end of their own line, nudged apart where totals tie
+    ends = sorted(((y(t["points"][-1] if t["points"] else 0), t) for t in teams), key=lambda e: e[0])
+    at, prev = {}, -99.0
+    for ey, t in ends:
+        prev = at[t["owner"]] = max(ey, prev + 16)
+    low = pad_t + plot_h + 4
+    for _ey, t in reversed(ends):
+        at[t["owner"]] = min(at[t["owner"]], low)
+        low = at[t["owner"]] - 16
+    for t in sorted(teams, key=lambda t: t["owner"] == hot):
+        on = " on" if t["owner"] == hot else ""
+        pts = " ".join(f"{x(i):.1f},{y(p):.1f}" for i, p in enumerate(t["points"]))
+        parts.append(f'<polyline class="l{on}" points="{pts}"/>'
+                     f'<text class="n{on}" x="{width - pad_r + 10}" y="{at[t["owner"]] + 4:.1f}">'
+                     f'{names.get(t["owner"], "?")} ${t["total"]}</text>')
+    return "".join(parts) + "</svg>"
 
-    for idx, t in enumerate(teams):
-        color = _BURN_PALETTE[idx % len(_BURN_PALETTE)]
-        is_hi = highlight is not None and t["owner"] == highlight
-        dim = highlight is not None and not is_hi
-        pts = " ".join(f"{x(i):.1f},{y(v):.1f}" for i, v in enumerate(t["points"]))
-        parts.append(
-            f'<polyline points="{pts}" fill="none" stroke="{color}" '
-            f'stroke-width="{3 if is_hi else 1.8}" stroke-linejoin="round" stroke-linecap="round" '
-            f'opacity="{0.28 if dim else 1}"/>'
-        )
-        if t["points"]:
-            parts.append(f'<circle cx="{x(len(t["points"]) - 1):.1f}" cy="{y(t["points"][-1]):.1f}" '
-                         f'r="{3.5 if is_hi else 2.5}" fill="{color}" '
-                         f'opacity="{0.28 if dim else 1}"/>')
-    parts.append("</svg>")
+def burndown_svg(data: dict, names: dict, highlight: str | None = None) -> str:
+    """Cumulative FAAB spend as a hand-built line chart: one line per team, its
+    name and total written at the end of it. `highlight` (an owner_id) is gold
+    and thicker; everyone else is the same quiet grey, told apart by the label
+    rather than by eight colours. Drawn twice, wide and phone-shaped, so the
+    text is 12px on both.
 
-    legend = "".join(
-        f'<span class="burn-key{" on" if highlight == t["owner"] else ""}">'
-        f'<span class="burn-dot" style="background:{_BURN_PALETTE[i % len(_BURN_PALETTE)]};"></span>'
-        f'{names.get(t["owner"], "?")} <b>${t["total"]}</b></span>'
-        for i, t in enumerate(teams)
-    )
-    return f'<div class="burn-wrap">{"".join(parts)}<div class="burn-legend">{legend}</div></div>'
+    `data` is kreeper.faab.burndown()'s shape; `names` maps owner_id -> name.
+    """
+    if not data["weeks"] or not data["teams"]:
+        return ""
+    return ('<div class="burn-wrap">' + _burn_chart(data, names, highlight, 1300, 340, "wide")
+            + _burn_chart(data, names, highlight, 340, 300, "phone") + '</div>')
 
 def inject(st) -> None:
     st.markdown(CSS, unsafe_allow_html=True)

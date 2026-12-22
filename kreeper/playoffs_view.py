@@ -41,7 +41,7 @@ CSS = """<style>
 .po-wk em{font-style:normal;font-size:12px;color:var(--muted);max-width:92%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .po-g{color:var(--teal)} .po-a{color:var(--amber)} .po-d{color:var(--red)}
 .po-wk i.po-g{background:var(--teal)} .po-wk i.po-a{background:var(--amber)} .po-wk i.po-d{background:var(--red)}
-.po-big{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--amber);border-radius:12px;padding:12px 12px;margin-top:12px;max-width:820px}
+.po-big{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 12px;margin-top:12px;max-width:820px}
 .po-big .po-k{color:var(--amber)} .po-big .po-k b{color:var(--ink);font-weight:600;margin-left:8px}
 .po-big div{font-size:13px;color:var(--muted);margin-top:4px;line-height:1.5}
 .po-big div b{color:var(--ink)}
@@ -102,15 +102,14 @@ def render(out: dict, me: Optional[str], name_of: Callable[[str], str], slate: O
                     f'10,000 seasons</span><b class="bh-n">{mine["playoff_pct"]}%</b><em>to make it'
                     + (f' — most likely the <b>{_ordinal(likely)} seed</b>' if likely else "")
                     + f'</em></div><div class="bh-grid">{grid}</div></div>', unsafe_allow_html=True)
-    else:
+    elif sim or out["weeks_left"]:
         st.markdown('<div class="po-strip">' + "".join(
             f'<span class="po-sf"><b class="{c}">{_e(v)}</b>{_e(l)}<i>{_e(sub)}</i></span>' for v, c, l, sub in facts)
             + '</div>', unsafe_allow_html=True)
 
     if not sim:
-        st.markdown('<div class="po-note">The regular season is over — the bracket is set.</div>'
-                    if out["weeks_left"] == 0 else
-                    '<div class="po-note">No remaining schedule from Sleeper yet.</div>', unsafe_allow_html=True)
+        if out["weeks_left"]:
+            st.markdown('<div class="po-note">No remaining schedule from Sleeper yet.</div>', unsafe_allow_html=True)
     elif me and sim.get("seeds"):
         _arc(out, me, name_of, pt)
     elif pick_team_hint:
@@ -139,7 +138,7 @@ def render(out: dict, me: Optional[str], name_of: Callable[[str], str], slate: O
                         "week's projections, blended 60/40 with its actual scoring once two weeks are in.</div>",
                         unsafe_allow_html=True)
     if me and slate is not None:
-        with st.expander(f"**Your players in the playoff weeks**  ·  weeks {pw_txt} strength of schedule"):
+        with st.expander(f"**Your players in the playoff weeks**  ·  weeks {pw_txt} strength of schedule", expanded=not sim):
             rows = slate.get("rows") or []
             if not rows:
                 st.markdown('<div class="po-note">No playoff-week schedule yet.</div>', unsafe_allow_html=True)
@@ -172,7 +171,7 @@ def _arc(out: dict, me: str, name_of: Callable[[str], str], pt: int) -> None:
                                    "top" if i + 1 == likely else "") if x)
         h = 3 if p == 0 else max(6, 78 * p / top)
         bars.append(f'<div class="po-sd {cls}"><b>{p}%</b><i style="height:{h:.0f}px"></i><span>{i + 1}</span></div>')
-    rec = f'{t["wins"]}-{t["losses"]}' + (f'-{t["ties"]}' if t.get("ties") else "")
+    rec = f'{t["wins"]}–{t["losses"]}' + (f'–{t["ties"]}' if t.get("ties") else "")
     st.markdown(f'<div class="po-box"><div class="po-k">Where you finish · {rec} now · 10,000 seasons</div>'
                 f'<div class="po-seeds">{"".join(bars)}</div>'
                 f'<div class="po-cap">Top {pt} make it. Most likely: <b>{_ordinal(likely)}</b>.</div></div>',

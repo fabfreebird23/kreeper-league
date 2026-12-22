@@ -1044,11 +1044,11 @@ def _home_quick_glance() -> None:
     pot = faab.projected_pot(lid)
     pot_pct = pot["pot"] / max(1, pot["total_budget"])
     odds_rows = build_championship_odds()
-    tiles = [(pot_pct, f'${pot["pot"]}', "left", "FAAB Pot",
+    tiles = [(pot_pct, f'${pot["pot"]}', "left", "FAAB pot",
               f'${pot["total_spent"]} spent of ${pot["total_budget"]}', theme.ACCENT)]
     if odds_rows:
         fav = odds_rows[0]
-        tiles.append((fav["Win %"] / 100, fav["Odds"], "win", "Title Favorite",
+        tiles.append((fav["Win %"] / 100, fav["Odds"], "win", "Title favorite",
                       f'{fav["Team"]} · {fav["Win %"]}%', theme.TEAL))
     lb = build_value_leaderboard(400)
     if not lb.empty:
@@ -1364,7 +1364,7 @@ def _top_pid(ctx: dict, side: dict):
 
 def _rec_of(owner: str) -> str:
     r = next((x for x in get_standings() if x["owner"] == owner), None)
-    return f'{r["wins"]}-{r["losses"]}' if r else ""
+    return f'{r["wins"]}–{r["losses"]}' if r else ""
 
 
 def _hero_html(a: str, b: str, *, pill: str, big_a: float, big_b: float, kicker: str,
@@ -3065,11 +3065,11 @@ def _po_done_line(cx, g) -> str:
             f'{_po_row(cx, g, "a")}{_po_row(cx, g, "b")}<div class="pstk">{_po_stake_html(cx, g, me)}</div></div></details>')
 
 
-def _po_round_cards(cx) -> str:
+def _po_round_cards(cx, every: bool = False) -> str:
     games, rnd = cx["games"], cx["state"]["round"]
     order = ["sf1", "sf2", "c1", "c2"] if rnd == 0 else ["final", "third", "fifth", "seventh"]
     # your own game has the card above, with the same facts: don't say them twice
-    mine = _po_my_game(cx)
+    mine = None if every else _po_my_game(cx)
     now = [games[k] for k in order if k in games and not (mine and games[k] is mine)]
     html = f'<div class="pocs n{len(now)}">' + "".join(_po_game_html(cx, g) for g in now) + "</div>"
     if rnd == 0:
@@ -3623,7 +3623,7 @@ def render_record_book() -> None:
         _grid.append(("Most points", f'{int(_pf[1]["pf"]):,}', config.manager_name(_pf[0])))
     if _mine:
         _grid.append(("Your record", f'{_mine["w"]}&ndash;{_mine["l"]}',
-                      f'{_mine["w"] / max(1, _mine["w"] + _mine["l"]):.3f} &middot; {_mine["titles"]} title{"s" if _mine["titles"] != 1 else ""}'))
+                      f'{100 * _mine["w"] / max(1, _mine["w"] + _mine["l"]):.0f}% &middot; {_mine["titles"]} title{"s" if _mine["titles"] != 1 else ""}'))
     _first = min(x["season"] for x in seasons)
     _champs = {x["champ"] for x in seasons if x["champ"]}
     st.markdown(_bh("ink", f"League record book · since {_first}", str(len(_champs)),
@@ -3635,7 +3635,7 @@ def render_record_book() -> None:
         f'<span>{("over " + x["runner"]) if x.get("runner") else ""}</span></div>' for x in seasons) + '</div>',
         unsafe_allow_html=True)
 
-    st.markdown("##### All-Time Standings")
+    st.markdown("##### All-time standings")
     rows = []
     order = sorted(agg.items(),
                    key=lambda kv: (kv[1]["titles"], kv[1]["w"] / max(1, kv[1]["w"] + kv[1]["l"])),
@@ -3644,29 +3644,28 @@ def render_record_book() -> None:
         if a["seasons"] == 0:
             continue
         wp = a["w"] / max(1, a["w"] + a["l"])
-        rings = f'<span style="color:var(--amber);font-weight:600;">&times;{a["titles"]}</span>' if a["titles"] else ""
         rows.append(
             f'<tr><td class="rk">{i}</td>'
-            f'<td class="pl">{config.manager_name(o)} {rings}</td>'
-            f'<td class="num">{a["w"]}-{a["l"]}</td>'
-            f'<td class="num">{wp:.3f}</td>'
-            f'<td class="num">{int(a["pf"])}</td>'
+            f'<td class="pl">{config.manager_name(o)}</td>'
+            f'<td class="num">{a["w"]}–{a["l"]}</td>'
+            f'<td class="num">{100 * wp:.0f}%</td>'
+            f'<td class="num">{int(a["pf"]):,}</td>'
             f'<td class="num">{a["titles"]}</td>'
             f'<td class="num">{a["titles"] + a["runner"]}</td></tr>'
         )
-    head = ('<tr><th>#</th><th>Manager</th><th>All-Time</th><th>Win%</th>'
+    head = ('<tr><th>#</th><th>Manager</th><th>All-time</th><th>Win %</th>'
             '<th>Points</th><th>Titles</th><th>Finals</th></tr>')
     st.markdown('<div class="neonwrap"><table class="lb lb-record"><thead>' + head
                 + '</thead><tbody>' + "".join(rows) + '</tbody></table></div>',
                 unsafe_allow_html=True)
 
-    st.markdown("##### Season by Season")
+    st.markdown("##### Season by season")
     for s in seasons:
         title = f"{s['season']} — {s['champ'] or '—'}"
         with st.expander(title):
             body = "".join(
                 f'<tr><td class="rk">{i}</td><td class="pl">{r["name"]}</td>'
-                f'<td class="num">{r["w"]}-{r["l"]}</td><td class="num">{r["pf"]}</td></tr>'
+                f'<td class="num">{r["w"]}–{r["l"]}</td><td class="num">{r["pf"]:,.1f}</td></tr>'
                 for i, r in enumerate(s["standings"], 1))
             st.markdown('<table class="lb"><thead><tr><th>#</th><th>Team</th>'
                         '<th>Record</th><th>Points</th></tr></thead><tbody>'
@@ -4855,7 +4854,7 @@ def build_championship_odds():
             "Out": out,
             "Odds": "&mdash;" if out else american(fair[o]),
             "Win %": round(fair[o] * 100, 1),
-            "Record": f"{record[o][0]}-{record[o][1]}",
+            "Record": f"{record[o][0]}–{record[o][1]}",
             "KeeperRk": keeprank[o],
             "KeepVal": round(kcap[o]),
             "Best": best[o],
@@ -4873,14 +4872,35 @@ def get_playoff_slate(me, season, week, slots, weeks):
     return playoffs.playoff_slate(LEAGUE["sleeper_league_id"], season, week, me, list(slots), list(weeks))
 
 
+def _render_bracket_games(me) -> None:
+    """The bracket's own games, for the Playoffs page once there is no
+    regular season left to simulate: this round in full, round 1 on a line each."""
+    cur = _po_week()
+    try:
+        state = get_playoff_home(cur) if cur else None
+        if not state or not state.get("games"):
+            return
+        cx = _po_ctx(state, me)
+        cards, faces = _po_round_cards(cx, every=True), _po_face_css(state["seed_of"])
+    except Exception:  # noqa: BLE001 — a bracket hiccup must not take the page down
+        return
+    wks = state["rounds"][0 if state["round"] == 0 else -1]
+    st.markdown(_PO_CSS + faces, unsafe_allow_html=True)
+    st.markdown(f'<div class="kpo"><div class="pocs-h">{"Round 1" if state["round"] == 0 else "Final round"}'
+                f'<u>{_po_wks(wks)}</u></div>{cards}</div>', unsafe_allow_html=True)
+
+
 def render_playoffs() -> None:
     """The Draft Room's Playoffs tab: the rest of the season 10,000 times on the
     real schedule — your seed spread, win % each week, the biggest game, the
     league table and your starters' playoff-week matchups."""
-    st.markdown(theme.section_head('Playoff <span class="g">Picture</span>', '10,000 simulations',
-                                   page=True), unsafe_allow_html=True)
     me = _me()
     out = get_playoff_outlook(me)
+    st.markdown(theme.section_head('Playoff <span class="g">Picture</span>',
+                                   '10,000 simulations' if out.get("sim") else 'the bracket is set', page=True),
+                unsafe_allow_html=True)
+    if not out.get("sim"):
+        _render_bracket_games(me)
     slate = None
     if me and out["settings"]["playoff_weeks"]:
         try:
@@ -4902,17 +4922,6 @@ def render_odds() -> None:
                   if len(alive) < len(rows) else
                   "From the playoff sim: the rest of the season and the bracket, 10,000 times."
                   if season.current_week() else "Pre-season: keeper strength plus each team's history."))
-    if alive:
-        fav, dog = alive[0], alive[-1]
-        tiles = [(fav["Win %"] / 100, fav["Odds"], "win", "Champion" if len(alive) == 1 else "Favorite",
-                  f'{fav["Team"]} · {fav["Win %"]}%', theme.TEAL)]
-        if len(alive) > 2:
-            tiles.append((dog["Win %"] / 100, dog["Odds"], "win", "Longshot", f'{dog["Team"]} · {dog["Win %"]}%', theme.RED))
-        if len(alive) > 1:
-            chal = alive[1]
-            tiles.append((chal["Win %"] / 100, chal["Odds"], "win", "Closest Contender",
-                          f'{chal["Team"]} · {chal["Win %"]}%', theme.PURPLE))
-        _glance_box(tiles)
     body = []
     n = len(rows)
     for i, r in enumerate(rows):
@@ -4924,7 +4933,7 @@ def render_odds() -> None:
             f'<tr><td class="rk">{i+1}</td>'
             f'<td class="pl">{r["Team"]} {tag}</td>'
             f'<td class="num" style="font-weight:600;">{r["Odds"]}</td>'
-            f'<td class="num">{r["Win %"]}%</td>'
+            f'<td class="num">{"&mdash;" if r["Out"] else str(r["Win %"]) + "%"}</td>'
             f'<td class="num">{r["Record"]}</td>'
             f'<td class="num">{r["KeeperRk"]}/{n}</td>'
             f'<td class="num">{r["KeepVal"]:+d}</td>'
@@ -5196,7 +5205,7 @@ def render_lottery() -> None:
                        "record and points so far. The odds run off the final playoff finish, 8th to 1st.")
             items = [(
                 r["owner"], r["proj_weight"],
-                f'{r["wins"]}-{r["losses"]} · {r["points_for"]:.0f} PF · '
+                f'{r["wins"]}–{r["losses"]} · {r["points_for"]:,.0f} PF · '
                 f'{r["p_consolation"] * 100:.0f}% consolation-bound'
             ) for r in proj]
             _lottery_bar_panels(items, eyebrow="Live projection · current record",
@@ -5605,11 +5614,11 @@ def render_keeper_hitrate() -> None:
     total_tot = sum(d["tot"] for d in per_owner.values())
     league_rate = total_hit / max(1, total_tot)
     _glance_box([
-        (best_rate, config.manager_name(best_owner[0]), "rate", "Best Hit-Rate",
+        (best_rate, config.manager_name(best_owner[0]), "", "Best hit-rate",
          f'{round(100 * best_rate)}% · {best_owner[1]["hit"]}/{best_owner[1]["tot"]}', theme.TEAL),
-        (cold_pct, coldest["name"] if coldest else "—", "miss", "Coldest Keep",
+        (cold_pct, coldest["name"] if coldest else "—", "", "Coldest keep",
          f'{coldest["pos"]}{coldest["fin"]}, {coldest["season"]}' if coldest else "", theme.RED),
-        (league_rate, f'{round(100 * league_rate)}%', "rate", "League Hit-Rate",
+        (league_rate, f'{round(100 * league_rate)}%', "", "League hit-rate",
          f'{total_hit}/{total_tot} decisions', theme.ACCENT),
     ])
 
@@ -5618,22 +5627,19 @@ def render_keeper_hitrate() -> None:
         rate = d["hit"] / max(1, d["tot"])
         rows.append(f'<tr><td class="pl">{config.manager_name(oid)}</td>'
                     f'<td class="num">{d["hit"]}/{d["tot"]}</td>'
-                    f'<td class="num" style="font-weight:600;color:{"var(--teal)" if rate>=.5 else "var(--red)"};">'
+                    f'<td class="num" style="font-weight:600;">'
                     f'{rate*100:.0f}%</td></tr>')
-    st.markdown('##### Manager hit-rate (last 3 seasons)')
-    st.markdown('<table class="lb"><thead><tr><th>Manager</th><th>Hits</th><th>Rate</th>'
+    st.markdown('##### Hit-rate by manager, last 3 seasons')
+    st.markdown('<table class="lb narrow"><thead><tr><th>Manager</th><th>Hits</th><th>Rate</th>'
                 '</tr></thead><tbody>' + "".join(rows) + '</tbody></table>', unsafe_allow_html=True)
     best = sorted(decisions, key=lambda x: x["fin"])[:6]
     worst = sorted([d for d in decisions if not d["hit"]], key=lambda x: -x["fin"])[:6]
-    c1, c2 = st.columns(2)
-    c1.markdown("##### Best keeper calls")
-    c1.markdown("\n".join(
-        f'- **{d["name"]}** ({d["pos"]}{d["fin"]}, {d["season"]}) · {config.manager_name(d["owner"]).split()[0]}'
-        for d in best))
-    c2.markdown("##### Coldest keeps")
-    c2.markdown("\n".join(
-        f'- **{d["name"]}** ({d["pos"]}{d["fin"]}, {d["season"]}) · {config.manager_name(d["owner"]).split()[0]}'
-        for d in worst))
+    def calls(title, ds):
+        return (f'<div><div class="eyebrow pad">{title}</div>' + "".join(
+            f'<div class="mv"><div><b>{d["name"]}</b><span>{config.manager_name(d["owner"])}</span></div>'
+            f'<div class="r">{d["pos"]}{d["fin"]}<span>{d["season"]}</span></div></div>' for d in ds) + '</div>')
+    st.markdown('<div class="mvs top">' + calls("Best keeper calls", best) + calls("Coldest keeps", worst) + '</div>',
+                unsafe_allow_html=True)
 
 
 @st.cache_data(ttl=600, show_spinner=False)
@@ -5710,7 +5716,7 @@ def render_standings() -> None:
     span = max(1.0, max(r["points_for"] for r in table) - lo)
     body = []
     for r in table:
-        rec = f'{r["wins"]}-{r["losses"]}' + (f'-{r["ties"]}' if r["ties"] else "")
+        rec = f'{r["wins"]}–{r["losses"]}' + (f'–{r["ties"]}' if r["ties"] else "")
         if r["rank"] == PLAYOFF_TEAMS + 1:
             body.append(f'<div class="sr-cut"><span>Playoff line &middot; top {PLAYOFF_TEAMS} make the bracket</span></div>')
         w = 18 + 82 * (r["points_for"] - lo) / span
@@ -5721,8 +5727,8 @@ def render_standings() -> None:
             f'<div class="sr{" me" if r["owner"] == me else ""}"><span class="sr-n">{r["rank"]}</span>'
             f'<div class="sr-t">{_mgr_face(r["owner"], "lead" if r["rank"] == 1 else "last" if r["rank"] == len(table) else "")}'
             f'<div><b>{config.manager_name(r["owner"])}{tag}</b>'
-            f'<span>{rec} &middot; {r["points_for"]:.0f} for &middot; {r["points_against"]:.0f} against</span></div></div>'
-            f'<div class="sr-b"><i style="width:{w:.0f}%"></i><em>{r["points_for"]:.0f}</em></div>'
+            f'<span>{rec} &middot; {r["points_for"]:,.0f} for &middot; {r["points_against"]:,.0f} against</span></div></div>'
+            f'<div class="sr-b"><i style="width:{w:.0f}%"></i><em>{r["points_for"]:,.0f}</em></div>'
             f'<span class="sr-k {"w" if stk.startswith("W") else ""}">{stk or "&mdash;"}</span></div>')
     st.markdown('<div class="kx">' + "".join(body) + "</div>", unsafe_allow_html=True)
     st.caption(f"Top {PLAYOFF_TEAMS} make the championship bracket — the line sits under "
@@ -5746,7 +5752,7 @@ def render_standings() -> None:
             f'<span class="mu-pts">{s["points"]:.1f}</span></div>'
             for s in (g["home"], g["away"])
         )
-        note = "TIE" if g["tie"] else f'by {g["margin"]:.1f}'
+        note = "Tie" if g["tie"] else f'by {g["margin"]:.1f}'
         cards.append(f'<div class="matchup">{rows}<div class="mu-note">{note}</div></div>')
     st.markdown('<div class="matchups">' + "".join(cards) + '</div>', unsafe_allow_html=True)
 
@@ -5760,29 +5766,6 @@ def render_power() -> None:
         return
 
     ranks = get_power_rankings()
-    risers = [r for r in ranks if r["rank_delta"] > 0]
-    best_riser = max(risers, key=lambda r: r["rank_delta"], default=None)
-    hottest = max(ranks, key=lambda r: r["recent_avg"], default=None)
-    tiles = [(1.0, f'#{ranks[0]["rank"]}', "power", "Strongest Team",
-              config.manager_name(ranks[0]["owner"]), theme.TEAL)]
-    # one name per tile: the hottest / most underrated fall to the next team
-    # when the strongest team is also those
-    shown = {ranks[0]["owner"]}
-    if hottest and hottest["owner"] in shown:
-        hottest = max((r for r in ranks if r["owner"] not in shown), key=lambda r: r["recent_avg"], default=None)
-    if hottest:
-        shown.add(hottest["owner"])
-    if best_riser and best_riser["owner"] in shown:
-        best_riser = max((r for r in risers if r["owner"] not in shown), key=lambda r: r["rank_delta"], default=None)
-    if hottest:
-        tiles.append((1.0, f'{hottest["recent_avg"]:.0f}', "avg", "Hottest (last 3)",
-                      config.manager_name(hottest["owner"]), theme.AMBER))
-    if best_riser:
-        tiles.append((1.0, f'+{best_riser["rank_delta"]}', "spots", "Most Underrated",
-                      f'{config.manager_name(best_riser["owner"])} · standings say '
-                      f'#{best_riser["rank"] + best_riser["rank_delta"]}', theme.PURPLE))
-    _glance_box(tiles)
-
     body = []
     for r in ranks:
         d = r["rank_delta"]
@@ -5794,18 +5777,18 @@ def render_power() -> None:
             f'<td class="pl">{config.manager_name(r["owner"])}</td>'
             f'<td class="num" style="font-weight:600;">{r["score"]}</td>'
             f'<td class="num">{r["win_pct"] * 100:.0f}%</td>'
-            f'<td class="num">{r["points_for"]:.1f}</td>'
+            f'<td class="num">{r["points_for"]:,.0f}</td>'
             f'<td class="num">{r["recent_avg"]:.1f}</td>'
             f'<td class="num">{arrow}</td></tr>'
         )
     st.markdown(
         '<div class="neonwrap"><table class="lb"><thead><tr>'
-        '<th>#</th><th>Team</th><th>Power</th><th>Win%</th><th>PF</th>'
-        '<th>Last 3</th><th>vs. Standings</th>'
+        '<th>#</th><th>Team</th><th>Power</th><th>Win %</th><th>PF</th>'
+        '<th>Last 3</th><th>vs. record</th>'
         f'</tr></thead><tbody>{"".join(body)}</tbody></table></div>',
         unsafe_allow_html=True,
     )
-    st.caption("“vs. Standings” compares power rank to where the record has them — "
+    st.caption("“vs. record” compares power rank to where the record has them — "
                "green means the record undersells them.")
 
     sim = (get_playoff_outlook(_me()).get("sim") or {}).get("teams") or {}
@@ -5845,21 +5828,21 @@ def render_power() -> None:
         f'<td class="num">{r["wins"]}</td>'
         f'<td class="num">{r["expected_wins"]:.2f}</td>'
         f'<td class="num" style="font-weight:600;color:'
-        f'{"var(--teal)" if r["luck"] > 0 else "var(--red)" if r["luck"] < 0 else "var(--muted)"};">'
+        f'{"var(--ink)" if r["luck"] > 0 else "var(--muted)"};">'
         f'{r["luck"]:+.2f}</td></tr>'
         for r in rows
     )
     st.markdown(
-        '<div class="neonwrap"><table class="lb"><thead><tr>'
+        '<div class="neonwrap"><table class="lb narrow"><thead><tr>'
         '<th>Team</th><th>Actual W</th><th>Expected W</th><th>Luck</th>'
         f'</tr></thead><tbody>{lbody}</tbody></table></div>',
         unsafe_allow_html=True,
     )
 
 
-def _payout_row(label: str, who: str, amount, sub: str, accent: str) -> str:
+def _payout_row(label: str, who: str, amount, sub: str) -> str:
     money = f"${amount:,.0f}" if isinstance(amount, (int, float)) else amount
-    return (f'<div class="payout-row"><div class="po-amt" style="color:{accent};">{money}</div>'
+    return (f'<div class="payout-row"><div class="po-amt">{money}</div>'
             f'<div class="po-txt"><div class="po-lbl">{label}</div>'
             f'<div class="po-who">{who}</div><div class="po-sub">{sub}</div></div></div>')
 
@@ -5888,27 +5871,27 @@ def _render_payouts(lid: str, pot: dict, heading: bool = True) -> None:
             refund, rest = (f"${lo:,}" if lo == hi else f"${lo:,}–${hi:,}" for lo, hi in (rng["refund"], rng["rest"]))
             sub3 += ": " + " or ".join(f"{_first(o)} ${spent.get(o, 0):,}" for o in pair)
         rows = [
-            _payout_row("FAAB Pot", "3rd-place game winner", refund, sub3, theme.TEAL),
-            _payout_row("FAAB Pot", "5th place (consolation champion)",
-                        rest, f'the rest of the ${pot["pot"]:,} pot after that refund', theme.PURPLE),
-            _payout_row("Entry Pot", "League champion",
-                        f'${entry_total - fee * 2:,.0f}', f"balance of the ${entry_total:,.0f} pot", theme.AMBER),
-            _payout_row("Entry Pot", "Runner-up",
-                        f"${fee * 2:,.0f}", f"doubles their ${fee:,.0f} buy-in", theme.AMBER),
+            _payout_row("FAAB pot", "3rd-place game winner", refund, sub3),
+            _payout_row("FAAB pot", "5th place (consolation champion)",
+                        rest, f'the rest of the ${pot["pot"]:,} pot after that refund'),
+            _payout_row("Entry pot", "League champion",
+                        f'${entry_total - fee * 2:,.0f}', f"balance of the ${entry_total:,.0f} pot"),
+            _payout_row("Entry pot", "Runner-up",
+                        f"${fee * 2:,.0f}", f"doubles their ${fee:,.0f} buy-in"),
         ]
     else:
         rows = [
-            _payout_row("FAAB Pot", config.manager_name(split["third_place"]["owner"]),
+            _payout_row("FAAB pot", config.manager_name(split["third_place"]["owner"]),
                         split["third_place"]["refund"],
-                        "3rd-place game winner — own spend refunded", theme.TEAL),
-            _payout_row("FAAB Pot", config.manager_name(split["fifth_place"]["owner"]),
+                        "3rd-place game winner — own spend refunded"),
+            _payout_row("FAAB pot", config.manager_name(split["fifth_place"]["owner"]),
                         split["fifth_place"]["amount"],
-                        f'5th place — remainder of the ${split["pot"]:,} pot', theme.PURPLE),
-            _payout_row("Entry Pot", config.manager_name(entry["champion"]["owner"]),
-                        entry["champion"]["amount"], "league champion", theme.AMBER),
-            _payout_row("Entry Pot", config.manager_name(entry["runner_up"]["owner"]),
+                        f'5th place — remainder of the ${split["pot"]:,} pot'),
+            _payout_row("Entry pot", config.manager_name(entry["champion"]["owner"]),
+                        entry["champion"]["amount"], "league champion"),
+            _payout_row("Entry pot", config.manager_name(entry["runner_up"]["owner"]),
                         entry["runner_up"]["amount"],
-                        f'runner-up — double the ${entry["entry_fee"]:,.0f} buy-in', theme.AMBER),
+                        f'runner-up — double the ${entry["entry_fee"]:,.0f} buy-in'),
         ]
     st.markdown('<div class="payouts">' + "".join(rows) + '</div>', unsafe_allow_html=True)
 
@@ -5947,9 +5930,9 @@ def render_faab() -> None:
                    "a flat line is a team sitting on their budget.")
         names = {o: config.manager_name(o).split()[0] for o in MANAGERS}
         focus = st.selectbox(
-            "Highlight a team", ["Everyone"] + [config.manager_name(o) for o in MANAGERS],
+            "Highlight a team", ["Highlight a team"] + [config.manager_name(o) for o in MANAGERS],
             label_visibility="collapsed")
-        hi = NAME_TO_ID.get(focus)
+        hi = NAME_TO_ID.get(focus) or me
         st.markdown(theme.burndown_svg(curve, names, highlight=hi), unsafe_allow_html=True)
 
     # spend per team: gold for dollars on players still rostered, dark for dead money
@@ -5988,8 +5971,7 @@ def _render_faab_owed(lid: str) -> None:
         wks = ", ".join(f'week {t["week"]}' for t in o["trades"])
         rows.append(_payout_row("Owed", f'{config.manager_name(o["owes"])} &rarr; {config.manager_name(o["to"])}',
                                 f'${o["amount"]:,}',
-                                f'FAAB traded ({wks})' + (" &middot; <b>you</b>" if me in (o["owes"], o["to"]) else ""),
-                                theme.AMBER))
+                                f'FAAB traded ({wks})' + (" &middot; <b>you</b>" if me in (o["owes"], o["to"]) else "")))
     st.markdown('<div class="payouts">' + "".join(rows) + '</div>', unsafe_allow_html=True)
     st.caption("Netted per pair of teams and settled in cash at year end, alongside the payouts above.")
 
@@ -6006,12 +5988,12 @@ def render_superlatives() -> None:
     lb = build_value_leaderboard(400)
     if not lb.empty:
         top = lb.sort_values("Value", ascending=False).iloc[0]
-        card("Biggest Keeper Steal", top["Player"],
+        card("Biggest keeper steal", top["Player"],
              f'{top["Team"]} · keep R{top["Cost Rd"]} vs ADP {top["ADP"]} (+{int(top["Value"])})')
 
     odds = build_championship_odds()
     if odds:
-        card("Title Favorite", odds[0]["Team"], f'{odds[0]["Odds"]} · {odds[0]["Win %"]}%')
+        card("Title favorite", odds[0]["Team"], f'{odds[0]["Odds"]} · {odds[0]["Win %"]}%')
 
     in_season = bool(season.current_week())
     if not in_season:
@@ -6023,8 +6005,8 @@ def render_superlatives() -> None:
             cap.append((config.manager_name(o), max(0, p26 - nk), p26))
         allin = min(cap, key=lambda x: x[1])
         deep = max(cap, key=lambda x: x[2])
-        card("Most All-In", allin[0], f'only {allin[1]} picks left to draft')
-        card("Deepest War Chest", deep[0], f'{deep[2]} draft picks in {SEASON}')
+        card("Most all-in", allin[0], f'only {allin[1]} picks left to draft')
+        card("Deepest war chest", deep[0], f'{deep[2]} draft picks in {SEASON}')
     else:
         luck = get_luck()
         if luck:
@@ -6039,31 +6021,31 @@ def render_superlatives() -> None:
                     if o and pts and (best_wk is None or pts > best_wk[2]):
                         best_wk = (o, wk, pts)
         if best_wk:
-            card("Biggest Week", config.manager_name(best_wk[0]), f'{best_wk[2]:.1f} in week {best_wk[1]}')
+            card("Biggest week", config.manager_name(best_wk[0]), f'{best_wk[2]:.1f} in week {best_wk[1]}')
 
     seasons, agg = build_record_book()
     top_t = max((a["titles"] for a in agg.values()), default=0)
     if top_t:
         tied = [config.manager_name(o).split()[0] for o, a in agg.items() if a["titles"] == top_t]
         who = tied[0] if len(tied) == 1 else ", ".join(tied[:-1]) + " & " + tied[-1]
-        card("Most Titles", who if len(tied) > 1 else config.manager_name(next(o for o, a in agg.items() if a["titles"] == top_t)),
+        card("Most titles", who if len(tied) > 1 else config.manager_name(next(o for o, a in agg.items() if a["titles"] == top_t)),
              f'{top_t} title{"s" if top_t != 1 else ""}' + (" each" if len(tied) > 1 else ""))
     runner = max(agg.items(), key=lambda kv: (kv[1]["runner"], -kv[1]["titles"]))
     if runner[1]["runner"] and not runner[1]["titles"]:
-        card("Always a Bridesmaid", config.manager_name(runner[0]),
+        card("Always a bridesmaid", config.manager_name(runner[0]),
              f'{runner[1]["runner"]} finals, 0 titles')
     best_rec = max(agg.items(), key=lambda kv: kv[1]["w"] / max(1, kv[1]["w"] + kv[1]["l"]))
-    card("Best All-Time Record", config.manager_name(best_rec[0]),
-         f'{best_rec[1]["w"]}-{best_rec[1]["l"]}')
+    card("Best all-time record", config.manager_name(best_rec[0]),
+         f'{best_rec[1]["w"]}–{best_rec[1]["l"]}')
 
     mv = adp_consensus.adp_movement(SEASON, window_days=14) if not in_season else {}
     pool_moves = [m for m in mv.get("moves", []) if m["now"] <= DRAFT_SCOPE_RANK]
     if pool_moves:
         riser = max(pool_moves, key=lambda m: m["delta"])
         if riser["delta"] > 0:
-            card("Hottest ADP Riser", riser["name"], f'up {riser["delta"]} spots ({riser["pos"]})')
+            card("Hottest ADP riser", riser["name"], f'up {riser["delta"]} spots ({riser["pos"]})')
 
-    card("Most Likely To Be Ned", "Ned", "Runaway winner. Every year.")
+    card("Most likely to be Ned", "Ned", "Runaway winner. Every year.")
 
     st.markdown('<div class="kcards">' + "".join(cards) + "</div>", unsafe_allow_html=True)
 
@@ -6142,7 +6124,7 @@ INSEASON_LEAVES = {
     "week": [("live", "Live"), ("matchup", "Matchup"), ("keepers", f"{SEASON + 1} Keepers")],
     "trades": [("recent", "Trades"), ("block", "Trade Block"), ("analyzer", "Trade Analyzer")],
     "league": [("standings", "Standings"), ("managers", "Managers"), ("playoffs", "Playoffs"),
-               ("faab", "FAAB Pot"), ("lottery", "Draft-Order Lottery"),
+               ("faab", "FAAB pot"), ("lottery", "Draft-Order Lottery"),
                ("rules", "Rules & Votes")],
     "history": [("record", "Record Book")],
 }
