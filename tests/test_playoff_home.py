@@ -166,3 +166,42 @@ def test_bracket_state_breaks_a_tie_like_build_games(monkeypatch):
     st8 = ph.bracket_state("fake", 2026, 14, [f"s{i}" for i in range(1, 9)], n_sims=50)
     # the better seed wins every tie, so everyone finishes at their seed
     assert all(st8["place"][f"s{i}"][i] == 100.0 for i in range(1, 9))
+
+
+# ---- the masthead line, who plays whom this week, and the title odds ----
+def _at_week(monkeypatch, wk, kind="regular"):
+    from kreeper import playoffs
+    monkeypatch.setattr(playoffs, "_settings", lambda lid: {"start": 14, "round_weeks": [2, 2], "last_regular": 13})
+    monkeypatch.setattr(ph.sleeper, "get_nfl_state", lambda: {"season_type": kind, "week": wk})
+
+
+def test_week_line_through_the_season(monkeypatch):
+    for wk, line, po in ((0, "", False), (4, "Week 4 of 13", False), (13, "Week 13 of 13", False),
+                         (14, "Playoffs · Week 14 of 17", True), (16, "Playoffs · Week 16 of 17", True),
+                         (17, "Playoffs · Week 17 of 17", True), (18, "Playoffs · final", True)):
+        _at_week(monkeypatch, wk)
+        assert ph.week_line("fake") == line and ph.in_playoffs("fake") is po
+    _at_week(monkeypatch, 1, "post")
+    assert ph.week_line("fake") == "Playoffs · final"
+    _at_week(monkeypatch, 1, "off")
+    assert ph.week_line("fake") == "" and ph.in_playoffs("fake") is False
+
+
+def _state(known, cur, place=None):
+    wb, lb = _brackets()
+    g = ph.build_games(wb, lb, ROUNDS, known, _dist, SEEDS, {(0, 3, "s2"): 680, (0, 3, "s4"): 320}, 1000, cur)
+    return {"games": g, "place": place or {o: {1: 12.5} for o in SEEDS}}
+
+
+# s4, s2, s8, s6 win round 1
+_R1 = {14: {o: 100.0 for o in SEEDS}, 15: {**{o: 100.0 for o in SEEDS}, "s4": 130.0, "s2": 140.0, "s8": 150.0, "s6": 120.0}}
+
+
+def test_week_games_come_from_the_brackets_title_games_first():
+    st8 = _state(_known(_R1), 16)
+    assert [(g["key"], g["a"], g["b"]) for g in ph.week_games(st8, 16)] == [
+        ("final", "s2", "s4"), ("third", "s1", "s3"), ("fifth", "s6", "s8"), ("seventh", "s5", "s7")]
+    assert [g["key"] for g in ph.week_games(st8, 14)] == ["sf1", "sf2", "c1", "c2"]
+    assert ph.week_games(st8, 13) == [] and ph.week_games(None, 16) == []
+    # round 1 undecided: nobody's round-2 opponent is known yet
+    assert ph.week_games(_state({}, 14), 16) == []

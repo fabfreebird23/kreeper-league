@@ -335,3 +335,31 @@ def test_unfinished_week_stays_out_of_standings():
         for c in ctxs:
             c.stop()
     assert all(r["weeks_played"] == 2 for r in table)
+
+
+# ---- the clock: real NFL week vs the regular-season clamp ----
+def _clock(state, fn):
+    with patch("kreeper.sleeper.get_nfl_state", return_value=state), \
+         patch("kreeper.sleeper.get_league", return_value=_league(playoff_week_start=14)):
+        return fn()
+
+
+def test_current_week_caps_at_the_regular_season_and_nfl_week_does_not():
+    st = {"season_type": "regular", "week": 16}
+    assert _clock(st, lambda: season.current_week("fake")) == 13
+    assert _clock(st, season.nfl_week) == 16
+    st = {"season_type": "regular", "week": 9}
+    assert _clock(st, lambda: season.current_week("fake")) == _clock(st, season.nfl_week) == 9
+
+
+def test_no_week_before_kickoff_or_in_the_offseason():
+    for kind in ("pre", "off"):
+        assert _clock({"season_type": kind, "week": 2}, season.nfl_week) == 0
+        assert _clock({"season_type": kind, "week": 2}, lambda: season.current_week("fake")) == 0
+
+
+def test_nfl_postseason_is_after_every_fantasy_week_not_week_one_again():
+    st = {"season_type": "post", "week": 1, "season": "2026"}
+    assert _clock(st, season.nfl_week) == 19
+    assert _clock(st, lambda: season.current_week("fake")) == 13
+    assert _clock(st, lambda: season.week_is_final("fake", 13)) is True
