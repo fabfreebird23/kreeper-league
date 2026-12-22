@@ -3566,6 +3566,7 @@ def render_managers() -> None:
     except Exception:  # noqa: BLE001
         agg = {}
     cur = season.nfl_week()   # the real week, so the last regular-season week counts in "vs you"
+    title = playoff_home.title_odds(_bracket_now())
     odds = ({o: v["playoff_pct"] for o, v in ((get_playoff_outlook(None).get("sim") or {}).get("teams") or {}).items()}
             if cur else {})
     by_pf = {r["owner"]: i + 1 for i, r in enumerate(sorted(table, key=lambda r: -r["points_for"]))}
@@ -3582,7 +3583,8 @@ def render_managers() -> None:
                 ("Points for", f'{r["points_for"]:,.0f} &middot; #{by_pf.get(o, "-")}'),
                 ("All-time", f'{w_all}&ndash;{l_all}'),
                 ("Titles", f'{titles}' + (f' &middot; {runner}&times; runner-up' if runner else "")),
-                ("Playoff odds", f'{odds[o]}%' if o in odds else "&mdash;")]
+                (("Title odds", f'{_po_pct(title[o]["pct"])}%' if title[o]["alive"] else "out") if o in title else
+                 ("Playoff odds", f'{odds[o]}%' if o in odds else "&mdash;"))]
         if me and o != me and cur:
             h = get_h2h(me, o, cur)
             if h["games"]:
@@ -3599,7 +3601,8 @@ def render_managers() -> None:
             + f'<small class="mc-note">{note}</small></div></div></div>')
     st.markdown('<div class="kx mcards">' + "".join(cards) + "</div>", unsafe_allow_html=True)
     st.caption("All-time = every regular season on Sleeper, this one included. "
-               "Playoff odds = this week's playoff sim, before this week's games.")
+               + ("Title odds = the playoff brackets, the same numbers as Home." if title else
+                  "Playoff odds = this week's playoff sim, before this week's games."))
 
 
 def render_record_book() -> None:
@@ -4842,14 +4845,20 @@ def team_power():
     return fair, record, keeprank, kcap, best
 
 
-@st.cache_data(ttl=1800, show_spinner="Setting the line…")
 def build_championship_odds():
     """A for-fun Vegas-style title line. Before kickoff the win shares come
     from team_power() (keeper strength + history); once games are played they
     come from the playoff sim, which plays out the bracket, so the line is the
-    same model as the Playoffs page."""
+    same model as the Playoffs page. In the playoffs that sim has no games left
+    to play, so they come from the real brackets, the playoff Home's own
+    numbers, and a team that can't win it any more is "Out" at 0.
+    (Not cached itself: everything it reads is, and a second clock here would
+    let it drift from Home.)"""
     fair, record, keeprank, kcap, best = team_power()
-    if season.current_week():
+    title = playoff_home.title_odds(_bracket_now())
+    if title:
+        fair = {o: title.get(o, {}).get("pct", 0.0) / 100 for o in fair}
+    elif season.current_week():
         try:
             sim = (get_playoff_outlook(None).get("sim") or {}).get("teams") or {}
         except Exception:  # noqa: BLE001
@@ -4863,9 +4872,11 @@ def build_championship_odds():
 
     rows = []
     for o in sorted(fair, key=fair.get, reverse=True):
+        out = bool(title) and not title.get(o, {}).get("alive")
         rows.append({
             "Team": config.manager_name(o),
-            "Odds": american(fair[o]),
+            "Out": out,
+            "Odds": "&mdash;" if out else american(fair[o]),
             "Win %": round(fair[o] * 100, 1),
             "Record": f"{record[o][0]}-{record[o][1]}",
             "KeeperRk": keeprank[o],
@@ -4907,25 +4918,29 @@ def render_playoffs() -> None:
 
 def render_odds() -> None:
     st.markdown(theme.section_head(f'{SEASON} Title <span class="g">Odds</span>', page=True), unsafe_allow_html=True)
-    st.caption("For fun — Vegas-style line, juice included. "
-               + ("From the playoff sim: the rest of the season and the bracket, 10,000 times."
-                  if season.current_week() else "Pre-season: keeper strength plus each team's history."))
     rows = build_championship_odds()
-    if rows:
-        fav, dog = rows[0], rows[-1]
-        tiles = [
-            (fav["Win %"] / 100, fav["Odds"], "win", "Favorite", f'{fav["Team"]} · {fav["Win %"]}%', theme.TEAL),
-            (dog["Win %"] / 100, dog["Odds"], "win", "Longshot", f'{dog["Team"]} · {dog["Win %"]}%', theme.RED),
-        ]
-        if len(rows) > 1:
-            chal = rows[1]
+    alive = [r for r in rows if not r["Out"]]
+    st.caption("For fun — Vegas-style line, juice included. "
+               + ("From the playoff brackets, simulated 12,000 times: the same numbers as Home."
+                  if len(alive) < len(rows) else
+                  "From the playoff sim: the rest of the season and the bracket, 10,000 times."
+                  if season.current_week() else "Pre-season: keeper strength plus each team's history."))
+    if alive:
+        fav, dog = alive[0], alive[-1]
+        tiles = [(fav["Win %"] / 100, fav["Odds"], "win", "Champion" if len(alive) == 1 else "Favorite",
+                  f'{fav["Team"]} · {fav["Win %"]}%', theme.TEAL)]
+        if len(alive) > 2:
+            tiles.append((dog["Win %"] / 100, dog["Odds"], "win", "Longshot", f'{dog["Team"]} · {dog["Win %"]}%', theme.RED))
+        if len(alive) > 1:
+            chal = alive[1]
             tiles.append((chal["Win %"] / 100, chal["Odds"], "win", "Closest Contender",
                           f'{chal["Team"]} · {chal["Win %"]}%', theme.PURPLE))
         _glance_box(tiles)
     body = []
     n = len(rows)
     for i, r in enumerate(rows):
-        tag = ('<span class="kept-badge">FAVORITE</span>' if i == 0 else
+        tag = ('<span class="rk-badge">OUT</span>' if r["Out"] else
+               f'<span class="kept-badge">{"CHAMPION" if len(alive) == 1 else "FAVORITE"}</span>' if i == 0 else
                ('<span class="rk-badge">LONGSHOT</span>' if i >= n - 2 else ""))
         keepers = ", ".join(r["Best"][:3]) or "—"
         body.append(
@@ -5815,11 +5830,11 @@ def render_power() -> None:
     st.caption("“vs. Standings” compares power rank to where the record has them — "
                "green means the record undersells them.")
 
-    st.markdown(theme.section_head('Playoff &amp; Title Odds', '10,000 simulations'), unsafe_allow_html=True)
-    st.caption(f"The rest of the season on the real schedule, then the bracket, 10,000 times — the same "
-               f"sim as the Playoffs page. Top {PLAYOFF_TEAMS} make it.")
     sim = (get_playoff_outlook(_me()).get("sim") or {}).get("teams") or {}
-    if sim:
+    if sim:   # nothing left to simulate once the bracket is set: Title Odds below covers it
+        st.markdown(theme.section_head('Playoff &amp; Title Odds', '10,000 simulations'), unsafe_allow_html=True)
+        st.caption(f"The rest of the season on the real schedule, then the bracket, 10,000 times — the same "
+                   f"sim as the Playoffs page. Top {PLAYOFF_TEAMS} make it.")
         rec = {r["owner"]: r for r in get_standings()}
         obody = []
         for o, v in sorted(sim.items(), key=lambda kv: (-kv[1]["playoff_pct"], kv[1]["avg_seed"])):

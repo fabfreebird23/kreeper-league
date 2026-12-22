@@ -203,6 +203,22 @@ def week_games(state: Optional[dict], week: int) -> List[dict]:
     return sorted(games, key=lambda g: order.index(g["key"]) if g["key"] in order else len(order))
 
 
+def title_odds(state: Optional[dict]) -> Dict[str, dict]:
+    """{owner: {"pct": chance of the title, "alive": can still win it}} for
+    every team in either bracket, from bracket_state(). The same numbers as the
+    playoff Home; a team in the consolation bracket, or beaten in the title
+    bracket, is 0 and not alive."""
+    if not state or not state.get("place"):
+        return {}
+    final = (state.get("games") or {}).get("final") or {}
+    if final.get("state") == "final":
+        alive = {final["winner"]}
+    else:
+        alive = set((final.get("cands_a") or []) + (final.get("cands_b") or []))
+    return {o: {"pct": p.get(1, 0.0) if o in alive else 0.0, "alive": o in alive}
+            for o, p in state["place"].items()}
+
+
 def place_if(cond: Dict[tuple, List[int]], offset: int, mid: int, owners) -> Dict[str, dict]:
     """{owner: {"win": {finish: %}, "lose": {finish: %}}} for one game, from
     bracket_state's conditional counts. An outcome no simulation produced

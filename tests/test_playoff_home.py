@@ -205,3 +205,24 @@ def test_week_games_come_from_the_brackets_title_games_first():
     assert ph.week_games(st8, 13) == [] and ph.week_games(None, 16) == []
     # round 1 undecided: nobody's round-2 opponent is known yet
     assert ph.week_games(_state({}, 14), 16) == []
+
+
+def test_title_odds_are_zero_for_everyone_who_cannot_win_it():
+    place = {o: {1: 0.0} for o in SEEDS}
+    place["s2"], place["s4"] = {1: 68.0}, {1: 32.0}
+    odds = ph.title_odds(_state(_known(_R1), 16, place))
+    assert {o for o, v in odds.items() if v["alive"]} == {"s2", "s4"}
+    assert odds["s2"]["pct"] == 68.0 and odds["s4"]["pct"] == 32.0
+    assert all(odds[o]["pct"] == 0 for o in SEEDS if o not in ("s2", "s4"))
+    # in round 1 the whole title bracket is alive, the consolation bracket never
+    odds = ph.title_odds(_state({}, 14))
+    assert {o for o, v in odds.items() if v["alive"]} == {"s1", "s2", "s3", "s4"}
+    assert odds["s8"] == {"pct": 0.0, "alive": False}
+    assert ph.title_odds(None) == {}
+
+
+def test_title_odds_after_the_final():
+    pts = {o: 100.0 + 10 * (9 - n) for o, n in SEEDS.items()}
+    place = {o: {n: 100.0} for o, n in SEEDS.items()}
+    odds = ph.title_odds(_state(_known({w: pts for w in (14, 15, 16, 17)}), 18, place))
+    assert odds["s1"] == {"pct": 100.0, "alive": True} and odds["s2"] == {"pct": 0.0, "alive": False}
