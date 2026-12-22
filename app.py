@@ -1379,7 +1379,7 @@ def _hero_html(a: str, b: str, *, pill: str, big_a: float, big_b: float, kicker:
     ga, gb = _mgr_photo(str(a), "g"), _mgr_photo(str(b), "r")
     ph_a = f'<img class="xb-ph xb-mg" src="{ga}" alt="">' if ga else _ph_img(photo_a, "xb-ph")
     ph_b = f'<img class="xb-ph xb-mg" src="{gb}" alt="">' if gb else _ph_img(photo_b, "xb-ph")
-    lab = f"{kicker} · {pill}".replace("&middot;", "·").upper()
+    lab = f"{kicker} · {pill}".replace("&middot;", "·")
     vs = '<span class="xb-vs">VS</span>' if ga and gb else ""
     return (
         f'<div class="kx xb{_intro("xb") if ga and gb else ""}"><div class="xb-s me{" fight" if ga else ""}">{ph_a}<div class="xb-t">'
@@ -2010,6 +2010,12 @@ def _faceoff_html(ctx: dict, sa: dict, sb: dict) -> str:
     return "".join(rows)
 
 
+def _short_name(nm: str) -> str:
+    """The full name, or "C. Hubbard" where a phone has no room for it."""
+    first, _, rest = nm.partition(" ")
+    return f'<u>{first}</u><s>{first[:1]}.</s> {rest}' if rest else nm
+
+
 def _h2h_html(ctx: dict, sa: dict, sb: dict) -> str:
     """Slot by slot as head-to-head rows: points (actual once his game has
     started, projection before) and an edge bar that fills toward the winner."""
@@ -2029,8 +2035,7 @@ def _h2h_html(ctx: dict, sa: dict, sb: dict) -> str:
         d = va - vb
         w = min(100.0, abs(d) / 20 * 100)
         fill = f'<i style="width:{w:.0f}%"></i>'
-        na = _pname(pa) if pa and pa != "0" else "Empty"
-        nb = _pname(pb) if pb and pb != "0" else "Empty"
+        na, nb = (_short_name(_pname(p)) if p and p != "0" else "Empty" for p in (pa, pb))
         rows.append(
             f'<div class="khs"><span class="xl-s">{slot}</span><b class="hn">{na}</b>'
             f'<b class="hp{" win" if d > 0 else ""}{"" if la else " pj"}">{va:.1f}</b>'
@@ -2059,7 +2064,7 @@ def render_live() -> None:
         now = dt.datetime.now(ZoneInfo("America/New_York"))
         st.caption(f"Updated {now:%-I:%M:%S %p} ET · "
                    + ("refreshes every 30s while a game is on" if every
-                      else "no game on right now — reload to update" if auto else "auto-refresh off"))
+                      else "no game on right now, reload to update" if auto else "auto-refresh off"))
         homes = sorted(((t, g) for t, g in ctx["games"].items() if g.get("home")),
                        key=lambda tg: ({"in": 0, "pre": 1, "post": 2}.get(tg[1]["state"], 3),
                                        gameday.kickoff_ts(tg[1])))
@@ -2090,7 +2095,7 @@ def render_live() -> None:
                 last[(cur, side["owner"])] = o["points"]
                 gain = (f'<em class="fl-d">+{o["points"] - old:.1f}</em>'
                         if isinstance(old, (int, float)) and o["points"] - old >= 0.05 else "")
-                txt = (f'<div><span>{_team_of(side["owner"])}{" &middot; " + r if r else ""}</span>'
+                txt = (f'<div><span>{_short_name(_team_of(side["owner"]))}{" &middot; " + r if r else ""}</span>'
                        f'<b class="flb">{_flap(o["points"], old)}{gain}</b>'
                        f'<i>proj {o["final"]:.0f} &middot; {o["left"]} to play</i></div>')
                 return f'<div class="mm-s {cls}">' + (img + txt if cls == "a" else txt + img) + '</div>'
@@ -2141,7 +2146,7 @@ def render_matchup() -> None:
     g = ctx["bracket"].get(me)
     st.markdown(_hero_html(
         me, sb["owner"], photo_a=_top_pid(ctx, sa), photo_b=_top_pid(ctx, sb),
-        pill=(f'{_PO_LABEL.get(g["key"], "Playoff game")} &middot; ' if g else "") + f"Week {aw} &middot; {'live' if started else 'preview'}",
+        pill=(f'{_PO_LABEL.get(g["key"], "Playoff game")} &middot; ' if g else "") + f"week {aw}" + (" &middot; live" if started else ""),
         big_a=a["final"], big_b=b["final"], kicker="projected final", wp=_game_wp(ctx, sa, a, b),
         sub_a="you &middot; lineup as set", sub_b="their lineup as set",
         cells=[("Lineup", f'{len(adv["swaps"])} change{"s" if len(adv["swaps"]) != 1 else ""}'
@@ -2164,8 +2169,8 @@ def render_matchup() -> None:
                    key=lambda p: -ctx["proj"].get(p, 0.0))
     brows = "".join(
         f'<tr class="{"swap" if p in flag_in else ""}"><td class="two"><b>{_pname(p)}<span class="pos">{pos_of.get(p, "")}</span></b>'
-        f'<span>{team_of.get(p, "")}</span></td>'
-        f'<td class="num mut">{gameday.game_label(ctx["games"], team_of.get(p, ""), short=True)}</td>'
+        f'<span>{team_of.get(p, "")}<i class="ph"> &middot; {gameday.game_label(ctx["games"], team_of.get(p, ""), short=True)}</i></span></td>'
+        f'<td class="num mut wide">{gameday.game_label(ctx["games"], team_of.get(p, ""), short=True)}</td>'
         f'{_risk_td(ctx, p)}<td class="num">{ctx["proj"].get(p, 0.0):.1f}</td>'
         f'<td>{_START_CHIP if p in flag_in else ""}</td></tr>'
         for p in bench)
@@ -3771,7 +3776,7 @@ def render_recent_trades() -> None:
             f'<div class="tc"><div class="tc-h"><b>{na}</b><span>traded with</span><b>{nb}</b><em>{t["date"]}</em></div>'
             f'<div class="tc-c"><div><span class="tl">{na} gets</span>{chips(aa, t.get("pid_of", {}))}</div>'
             f'<div class="tc-x">{theme.icon("swap")}</div><div><span class="tl">{nb} gets</span>{chips(ab, t.get("pid_of", {}))}</div></div></div>')
-    st.markdown('<div class="kx">' + "".join(cards) + '</div>', unsafe_allow_html=True)
+    st.markdown('<div class="kx tcs">' + "".join(cards) + '</div>', unsafe_allow_html=True)
 
 
 # ------------------------------------------------------------- trade block
@@ -3780,7 +3785,7 @@ _TB_CSS = """<style>
 .tbk .sl{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink)}
 .tbk .sl span{color:var(--dim);font-variant-numeric:tabular-nums}
 .tbk .kd{margin-left:auto;font:600 12px var(--font-body);padding:4px 8px;border-radius:6px}
-.tbk .kd.sell{background:rgba(212,177,94,.16);color:var(--gold)} .tbk .kd.want{background:rgba(106,166,240,.16);color:#9cc3f5}
+.tbk .kd.sell{background:rgba(212,177,94,.16);color:var(--gold)} .tbk .kd.want{background:var(--panel2);color:var(--ink)}
 .tbk .kd.agreed{background:rgba(127,216,180,.16);color:var(--teal)}
 .tbk .pt{display:flex;gap:12px;align-items:center;padding:12px;border-radius:8px;background:var(--panel2)}
 .tbk .pt img{width:64px;height:48px;object-fit:cover;object-position:top;border-radius:8px;flex:none}
@@ -5710,8 +5715,8 @@ def render_standings() -> None:
             body.append(f'<div class="sr-cut"><span>Playoff line &middot; top {PLAYOFF_TEAMS} make the bracket</span></div>')
         w = 18 + 82 * (r["points_for"] - lo) / span
         stk = r["streak"] or ""
-        tag = ('<em class="sr-tag">leader</em>' if r["rank"] == 1 and played else
-               '<em class="sr-tag meal">picks and pays for the draft meal</em>' if r["rank"] == len(table) and played else "")
+        tag = ('<em class="sr-tag">Leader</em>' if r["rank"] == 1 and played else
+               '<em class="sr-tag meal">Picks and pays for the draft meal</em>' if r["rank"] == len(table) and played else "")
         body.append(
             f'<div class="sr{" me" if r["owner"] == me else ""}"><span class="sr-n">{r["rank"]}</span>'
             f'<div class="sr-t">{_mgr_face(r["owner"], "lead" if r["rank"] == 1 else "last" if r["rank"] == len(table) else "")}'
