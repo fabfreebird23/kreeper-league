@@ -246,6 +246,7 @@ __NUMHEADS__{ text-align:right; }
   font-size:12px; color:var(--muted); text-align:right; }
 
 /* power ranking movement arrows */
+.pr-up, .pr-down{ display:inline-flex; align-items:center; gap:4px; }
 .pr-up{ color:var(--teal); font-weight:600; }
 .pr-down{ color:var(--red); font-weight:600; }
 .pr-flat{ color:var(--muted); }
@@ -554,6 +555,7 @@ table.dt{ width:100%; border-collapse:collapse; background:var(--panel); border:
   border-radius:8px; overflow:hidden; font-size:13px; }
 table.dt td{ height:var(--row); padding:4px 12px; vertical-align:middle; }
 table.dt tr:last-child td{ border-bottom:0 !important; }
+table.lb i.ph{ display:none; }
 table.dt td.two i.ph{ display:none; font-style:normal; }
 table.dt td.two b{ display:block; font-weight:600; font-size:13px; }
 table.dt td.two span{ display:block; font-size:12px; color:var(--muted); margin-top:2px; }
@@ -1093,21 +1095,23 @@ i.mf.gw-f{ width:40px; height:40px; border-color:var(--gold); }
 .ccard .ccard-top .cost{ margin-left:auto; }
 .ccard .cface{ width:52px; height:52px; border-radius:8px; object-fit:cover !important; object-position:top !important; filter:grayscale(1);
   background:var(--panel2); flex:none; }
+.kx.lsg{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr)); gap:0 32px; }
 .kx .ls-r{ display:grid; grid-template-columns:40px 34px minmax(0,1fr) auto; gap:12px; align-items:center; padding:8px 8px; border-bottom:1px solid var(--line); }
-.kx .ls-r.lsav{ background:var(--gold-soft); border-radius:8px; }
+.kx .ls-r.gone b{ color:var(--muted); }
 [data-testid="stMarkdownContainer"] .kx .ls-n{ font-weight:600; font-family:var(--font-display); font-size:20px; color:var(--muted) !important; }
 .kx .ls-r b{ font-family:var(--font-display); font-weight:500; font-size:14px; }
 [data-testid="stMarkdownContainer"] .kx .ls-s{ font-size:12px; color:var(--muted) !important; }
-[data-testid="stMarkdownContainer"] .kx .ls-r.lsav .ls-s{ color:var(--gold) !important; font-weight:600; }
 
 /* ==== the remaining tools, in the editorial look ========================= */
 /* draft board: keepers gold, traded picks royal */
-.dboard th{ font-size:12px !important; color:var(--gold) !important; }
+.dboard th{ font-size:12px !important; color:var(--muted) !important; }
 .dboard td.db-rd{ font-weight:600; font-family:var(--font-display) !important; font-size:16px !important; color:var(--muted) !important; }
 /* rules as cards */
 .rule-block h4{ font-size:20px !important; text-transform:none !important; }
-.rule-k{ font-size:12px !important; color:var(--gold) !important; }
+.rule-k{ font-size:12px !important; color:var(--muted) !important; }
 .motion .mo-head{ font-family:var(--font-display) !important; font-weight:500 !important; font-size:16px !important; }
+/* a plain note is a plain panel; amber and red stay for warnings and errors */
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentInfo"]){ background:var(--panel) !important; border:1px solid var(--line); border-radius:8px; color:var(--ink) !important; }
 /* recent moves: two columns of short rows, so a name and its bid stay together */
 .mvs{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr)); gap:0 48px; }
 .mvs.top{ align-items:start; }
@@ -1130,7 +1134,7 @@ i.mf.gw-f{ width:40px; height:40px; border-color:var(--gold); }
 .kx .mc-ft small{ display:block; line-height:1.4; }
 @media (max-width:760px){
   /* the board scrolls sideways instead of breaking names mid-word */
-  table.dboard{ min-width:640px; }
+  table.dboard{ min-width:800px; } table.dboard td.dbcell span{ white-space:nowrap; }
   table.dboard :is(th, td):first-child{ position:sticky; left:0; background:var(--bg); z-index:1; }
   .strip{ grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; } .gm{ padding:8px !important; }
   .kx .xb-m{ display:grid; grid-template-columns:auto minmax(0,1fr); justify-items:start; gap:0 12px; padding:12px 16px; }
@@ -1146,7 +1150,8 @@ i.mf.gw-f{ width:40px; height:40px; border-color:var(--gold); }
   /* the two faces sit further back so the names and scores read over them */
   .kx .xb-s.me .xb-ph.xb-mg, .kx .xb-s.op .xb-ph.xb-mg{ opacity:.28; }
   .kx .xb-s.fight{ min-height:128px; }
-  table.lb-mock{ min-width:460px; }
+  table.lb :is(th, td).wide{ display:none; } table.lb i.ph{ display:block; font-style:normal; font-weight:400; font-size:12px; color:var(--muted); }
+  table.lb-mock td{ height:48px; }
   table.lb td.pl :is(.kept-badge, .rk-badge){ margin-left:4px; }
   .kx.xb-tiles b{ white-space:normal; line-height:1.2; }
   .kx .lt{ grid-template-columns:28px minmax(0,1fr) 56px 60px; }
@@ -1225,6 +1230,7 @@ def logo_html(size: int = 52) -> str:
 
 _ICONS = {
     "up": "M8 13V3M4 7l4-4 4 4",
+    "down": "M8 3v10M4 9l4 4 4-4",
     "add": "M8 3v10M3 8h10",
     "check": "M3 8.5l3.5 3.5L13 5",
     "alert": "M8 2.5L14.5 13.5H1.5zM8 6.5v3.5M8 11.8v.2",

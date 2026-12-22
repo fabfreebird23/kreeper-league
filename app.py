@@ -944,7 +944,7 @@ def _leaderboard_html(df) -> str:
         )
     head = ('<tr><th>#</th><th>Player</th><th>Pos</th><th>Team</th>'
             '<th>Keep&nbsp;Yr</th><th>Cost</th><th>ADP</th><th>Value</th></tr>')
-    return ('<div class="neonwrap" style="max-height:660px;overflow:auto;">'
+    return ('<div class="neonwrap">'
             '<table class="lb lb-value"><thead>' + head + '</thead><tbody>'
             + "".join(rows) + '</tbody></table></div>')
 
@@ -2937,7 +2937,7 @@ def _po_row(cx, g, side) -> str:
         big, sub = f'{g["tot_" + side]:.1f}', ("final" if g["state"] == "final" else f'proj {g["proj_" + side]:.0f}')
     tag = ("won" if not lost else "") if g["state"] == "final" else f"{_po_pct(p)}%"
     return (f'<div class="por{" me" if o == me else ""}{" lost" if lost else ""}">{_po_face(o, me)}<div class="pn"><b><i>{cx["seed_of"].get(o, "")}</i>'
-            f'{config.manager_name(o)}{" (you)" if o == me else ""}</b><small>{_rec_of(o)} &middot; '
+            f'{config.manager_name(o)}</b><small>{_rec_of(o)} &middot; '
             f'{_po_d(cx["money"]["spent"].get(o, 0))} FAAB spent</small></div><div class="plg">{legs}</div>'
             f'<div class="ptot"><strong>{big}</strong><small>{sub}</small></div><em>{tag}</em></div>')
 
@@ -3463,7 +3463,9 @@ def _render_home_keepers_open() -> None:
     if lb.empty:
         st.info("No players match those filters (or no ADP data yet).")
     else:
-        st.markdown(_leaderboard_html(lb), unsafe_allow_html=True)
+        n, more = _more("value", len(lb), 20)
+        st.markdown(_leaderboard_html(lb.head(n)), unsafe_allow_html=True)
+        more()
     st.markdown(theme.section_head(f'Submitted Keepers by <span class="g">Team</span>', page=True), unsafe_allow_html=True)
     render_team_boxes()
 
@@ -4250,10 +4252,10 @@ def render_keeper_landscape() -> None:
             st.caption(f"Top {len(players)} {pos}s — **{kept_n} {'kept' if done else 'likely kept'}**, "
                        f"**{avail[pos]} available**.")
             rows = "".join(
-                f'<div class="ls-r{" lsav" if not owner else ""}"><span class="ls-n">{rank}</span>{_ph_img(pid, "xl-f") or _NOFACE}'
+                f'<div class="ls-r{" gone" if owner else ""}"><span class="ls-n">{rank}</span>{_ph_img(pid, "xl-f") or _NOFACE}'
                 f'<b>{nm}</b><span class="ls-s">{("kept &middot; " + owner) if owner else "available"}</span></div>'
                 for rank, nm, pid, owner in players)
-            st.markdown(f'<div class="kx">{rows}</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="kx lsg">{rows}</div>', unsafe_allow_html=True)
 
 
 def _last_summer(what: str) -> None:
@@ -4278,7 +4280,7 @@ def render_mock_draft() -> None:
                             "keeper upside). 0.4 ≈ 2.5× their ADP; 1.0 = no premium.")
     df = build_mock_draft(rf)
     if df.empty:
-        st.info("No ADP data yet — run `python scripts/refresh_adp.py`.")
+        st.info("No ADP data yet. It fills in with the next daily refresh.")
         return
     only_rd = c2.selectbox("Show round", ["First 3 rounds"] + [f"Round {r}" for r in range(1, DRAFT_ROUNDS + 1)])
     if only_rd == "First 3 rounds":
@@ -4303,12 +4305,12 @@ def render_mock_draft() -> None:
         tr = ' class="kept"' if keep else ""
         rows.append(
             f'<tr{tr}><td class="rk">{int(r["Round"])}.{int(r["Slot"]):02d}</td>'
-            f'<td class="pl">{theme.img_tag(r["_pid"])}{r["Player"]}{tag}</td>'
+            f'<td class="pl">{theme.img_tag(r["_pid"])}{r["Player"]}{tag}<i class="ph">{r["Team"]}</i></td>'
             f'<td class="pos"><span class="posdot p-{r["Pos"]}"></span>{r["Pos"]}</td>'
-            f'<td>{r["Team"]}</td>'
+            f'<td class="wide">{r["Team"]}</td>'
             f'<td class="num">{adp}</td></tr>'
         )
-    head = '<tr><th>Pick</th><th>Player</th><th>Pos</th><th>On the clock</th><th>ADP</th></tr>'
+    head = '<tr><th>Pick</th><th>Player</th><th>Pos</th><th class="wide">On the clock</th><th>ADP</th></tr>'
     st.markdown('<div class="neonwrap"><table class="lb lb-mock"><thead>' + head
                 + '</thead><tbody>' + "".join(rows) + '</tbody></table></div>',
                 unsafe_allow_html=True)
@@ -4380,7 +4382,7 @@ def render_trade_targets() -> None:
     st.caption("Players keepable at the round you pick — best value up top.")
     df = build_trade_targets()
     if df.empty:
-        st.info("No keeper data yet — run `python scripts/refresh_adp.py` to populate ADP.")
+        st.info("No keeper data yet. It fills in with the next daily refresh.")
         return
 
     c1, c2, c3 = st.columns([1, 1, 1])
@@ -4430,16 +4432,31 @@ def render_trade_targets() -> None:
         st.caption("You're Ned. The whole league is your trade partner.")
 
 
+def _more(key: str, total: int, step: int):
+    """How many rows of a long list to show, and a function that draws the
+    button for the rest. No list scrolls inside its own box."""
+    k = f"_more_{key}"
+    n = st.session_state.get(k, step)
+
+    def button():
+        if n < total:
+            left = total - n
+            st.button(f"Show {min(left, step)} more", key=f"{k}_b",
+                      on_click=lambda: st.session_state.update({k: n + step}))
+    return n, button
+
+
 def render_rookies() -> None:
     st.markdown(theme.section_head(f'{SEASON} Top <span class="g">Rookies</span>'), unsafe_allow_html=True)
     _last_summer("last summer's rookie class and draft ADP")
     st.caption("Ranked by consensus ADP — your rookie-keeper targets.")
     df = build_rookies_table(40)
     if df.empty:
-        st.info("No rookies found in the current ADP data yet — run `python scripts/refresh_adp.py`.")
+        st.info("No rookies found in the current ADP data yet. It fills in with the next daily refresh.")
         return
+    n, more = _more("rook", len(df), 12)
     rows = []
-    for _, r in df.iterrows():
+    for _, r in df.head(n).iterrows():
         cadp = "" if r["Consensus ADP"] is None else f'{r["Consensus ADP"]:.1f}'
         rows.append(
             f'<tr><td class="rk">{r["#"]}</td>'
@@ -4451,9 +4468,10 @@ def render_rookies() -> None:
         )
     head = ('<tr><th>#</th><th>Player</th><th>Pos</th><th>NFL</th>'
             '<th>ADP&nbsp;Rank</th><th>Consensus&nbsp;ADP</th></tr>')
-    st.markdown('<div class="neonwrap" style="max-height:660px;overflow:auto;">'
+    st.markdown('<div class="neonwrap">'
                 '<table class="lb lb-rook"><thead>' + head + '</thead><tbody>'
                 + "".join(rows) + '</tbody></table></div>', unsafe_allow_html=True)
+    more()
 
 
 def _saved_slip(owner_id: str):
@@ -4750,7 +4768,7 @@ def _board_cell_html(c: dict, keepers: list) -> str:
         return f'<td class="dbcell db-keep">{pick}<br>{names}</td>'
     if c["traded"]:
         return (f'<td class="dbcell db-traded">{pick}<br><b>{c["owner_short"]}</b><br>'
-                f'<span style="font-size:12px;">◄ {c["base_short"]}</span></td>')
+                f'<span style="font-size:12px;">from {c["base_short"]}</span></td>')
     return f'<td class="dbcell db-base">{pick}<br>{c["owner_short"]}</td>'
 
 
@@ -5033,7 +5051,7 @@ def render_draft_board() -> None:
         '(a name in parentheses = kept on a pick acquired via trade) &nbsp;&middot;&nbsp; '
         '<span style="display:inline-block;width:10px;height:10px;border-radius:2px;'
         'background:rgba(42,91,176,.35);margin-right:5px;"></span>traded pick '
-        '(new owner, &#9668; original owner) &nbsp;&middot;&nbsp; plain cell = pick owner. '
+        '(new owner, from the original owner) &nbsp;&middot;&nbsp; plain cell = pick owner. '
         'Keepers appear here for everyone as soon as they\'re saved.',
         unsafe_allow_html=True,
     )
@@ -5041,10 +5059,9 @@ def render_draft_board() -> None:
 
 def render_adp() -> None:
     st.markdown(theme.section_head(f'{SEASON} Consensus <span class="g">ADP</span>'), unsafe_allow_html=True)
-    st.caption("Averaged across " + ", ".join(ADP_META.get("sources", [])) + ".")
     render_adp_freshness()
     if ADP_DF.empty:
-        st.info("No ADP data yet. Run `python scripts/refresh_adp.py`.")
+        st.info("No ADP data yet. It fills in with the next daily refresh.")
         return
     c1, c2, c3 = st.columns([2, 1, 1])
     with c1:
@@ -5058,27 +5075,25 @@ def render_adp() -> None:
     mv = adp_consensus.adp_movement(SEASON, window_days=win)
     move_map = {normalize_name(m["name"]): m["delta"] for m in mv.get("moves", [])}
 
-    def _fmt_move(d):
-        if d is None or (isinstance(d, float) and pd.isna(d)):
-            return ""
-        d = int(d)
-        return f"▲ {d}" if d > 0 else (f"▼ {abs(d)}" if d < 0 else "—")
-
     view = ADP_DF.copy()
     if q:
         view = view[view["name"].str.contains(q, case=False, na=False)]
     if pos:
         view = view[view["position"].isin(pos)]
     view = view.head(300)
+    if view.empty:
+        st.info("No player matches that search.")
+        return
+    n, more = _more(f"adp_{q}_{'-'.join(pos)}", len(view), 25)
 
     def _move_html(d):
         if d is None or (isinstance(d, float) and pd.isna(d)):
             return '<span style="color:var(--muted);">—</span>'
         d = int(d)
         if d > 0:
-            return f'<span style="color:var(--teal);">▲ {d}</span>'
+            return f'<span class="pr-up">{theme.icon("up")}{d}</span>'
         if d < 0:
-            return f'<span style="color:var(--red);">▼ {abs(d)}</span>'
+            return f'<span class="pr-down">{theme.icon("down")}{abs(d)}</span>'
         return '<span style="color:var(--muted);">—</span>'
 
     rows = "".join(
@@ -5087,17 +5102,25 @@ def render_adp() -> None:
         f'<td class="pos"><span class="posdot p-{r.position}"></span>{r.position or "&mdash;"}</td>'
         f'<td class="num">{r.consensus_adp:.1f}</td>'
         f'<td class="num">{_move_html(move_map.get(r.name_key))}</td></tr>'
-        for r in view.itertuples()
+        for r in view.head(n).itertuples()
     )
     head = (f'<tr><th>Rank</th><th>Player</th><th>Pos</th><th>ADP</th>'
             f'<th>Move&nbsp;({win}d)</th></tr>')
     st.markdown(
-        '<div class="neonwrap" style="max-height:600px;overflow-y:auto;">'
+        '<div class="neonwrap">'
         '<table class="lb"><thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div>',
         unsafe_allow_html=True,
     )
+    more()
     if not mv.get("moves"):
         st.caption("ADP movement appears once two daily snapshots exist.")
+
+
+def _day(iso: str) -> str:
+    try:
+        return f"{dt.date.fromisoformat(str(iso)[:10]):%b %-d}"
+    except ValueError:
+        return str(iso)
 
 
 def render_adp_trends() -> None:
@@ -5109,9 +5132,9 @@ def render_adp_trends() -> None:
                 "two daily snapshots. A snapshot is saved with each daily ADP refresh, "
                 "so check back tomorrow.")
         return
-    st.caption(f"Consensus-ADP movement **{mv['prior']} → {mv['latest']}**, limited to the "
+    st.caption(f"Consensus ADP from **{_day(mv['prior'])}** to **{_day(mv['latest'])}**, limited to the "
                f"top {DRAFT_SCOPE_RANK} by current consensus ADP (the realistic draft pool). "
-               "▲ = climbing draft boards (being drafted earlier).")
+               "A riser is being drafted earlier.")
     # Only players currently inside the draft pool — deep-waiver churn isn't useful.
     moves = [m for m in mv["moves"] if abs(m["delta"]) >= 1 and m["now"] <= DRAFT_SCOPE_RANK]
     if not moves:
@@ -5126,20 +5149,21 @@ def render_adp_trends() -> None:
         body = []
         for m in data:
             d = m["delta"]
-            color = "var(--teal)" if d > 0 else "var(--red)"
-            arrow = "▲" if d > 0 else "▼"
+            tone, arrow = ("pr-up", "up") if d > 0 else ("pr-down", "down")
             body.append(
                 f'<tr><td class="pl">{m["name"]} <span style="font-size:12px;color:var(--muted);">{m["pos"]}</span></td>'
-                f'<td class="num">{m["was"]}→{m["now"]}</td>'
-                f'<td class="num" style="color:{color};font-weight:600;">{arrow}{abs(d)}</td></tr>')
+                f'<td class="num">{m["was"]} to {m["now"]}</td>'
+                f'<td class="num"><span class="{tone}">{theme.icon(arrow)}{abs(d)}</span></td></tr>')
         return ('<table class="lb"><thead><tr><th>Player</th><th>ADP</th><th>Move</th>'
                 '</tr></thead><tbody>' + "".join(body) + "</tbody></table>")
 
+    n, more = _more("adp_moves", max(len(risers), len(fallers)), 8)
     c1, c2 = st.columns(2)
     c1.markdown("##### Risers")
-    c1.markdown(_tbl(risers), unsafe_allow_html=True)
+    c1.markdown(_tbl(risers[:n]), unsafe_allow_html=True)
     c2.markdown("##### Fallers")
-    c2.markdown(_tbl(fallers), unsafe_allow_html=True)
+    c2.markdown(_tbl(fallers[:n]), unsafe_allow_html=True)
+    more()
 
 
 def _lottery_bar_panels(items: list, eyebrow: str, weight_label: str = "Weight",
@@ -5537,17 +5561,17 @@ def render_roster_needs() -> None:
     fill_pct = total_filled / max(1, total_slots)
     _glance_box([
         (min(1.0, neediest[0][1] / max(1, NT)) if neediest else 0.0,
-         neediest[0][0] if neediest else "—", "gap", "Neediest Position",
+         neediest[0][0] if neediest else "—", "", "Neediest position",
          f'{neediest[0][1]} open league-wide' if neediest else "", theme.RED),
         ((best_team[1] / n_start) if best_team else 0.0,
-         best_team[0] if best_team else "—", "set", "Most Draft-Ready",
+         best_team[0] if best_team else "—", "", "Most draft-ready",
          f'{best_team[1]}/{n_start} starters set' if best_team else "", theme.TEAL),
-        (fill_pct, f'{fill_pct*100:.0f}%', "filled", "League Fill Rate",
+        (fill_pct, f'{fill_pct*100:.0f}%', "", "League fill rate",
          f'{total_filled}/{total_slots} starter slots', theme.ACCENT),
     ])
 
     head = ('<tr><th>Team</th>' + "".join(f"<th>{p}</th>" for p in cols_pos)
-            + '<th>Starters&nbsp;Set</th></tr>')
+            + '<th>Starters set</th></tr>')
     st.markdown('<div class="neonwrap"><table class="lb"><thead>' + head
                 + '</thead><tbody>' + "".join(body) + '</tbody></table></div>',
                 unsafe_allow_html=True)
@@ -5769,8 +5793,8 @@ def render_power() -> None:
     body = []
     for r in ranks:
         d = r["rank_delta"]
-        arrow = (f'<span class="pr-up">&#9650; {d}</span>' if d > 0
-                 else f'<span class="pr-down">&#9660; {abs(d)}</span>' if d < 0
+        arrow = (f'<span class="pr-up">{theme.icon("up")}{d}</span>' if d > 0
+                 else f'<span class="pr-down">{theme.icon("down")}{abs(d)}</span>' if d < 0
                  else '<span class="pr-flat">&ndash;</span>')
         body.append(
             f'<tr><td class="rk">{r["rank"]}</td>'
@@ -6089,13 +6113,16 @@ def render_adp_freshness() -> None:
     """ADP source freshness. Lived in the sidebar; now shown on the ADP page,
     the only place it ever mattered."""
     if ADP_META:
-        st.caption(f"Updated: {ADP_META.get('updated_utc','—')} · Sources: "
-                   + ", ".join(ADP_META.get("sources", [])))
+        try:
+            when = f"{dt.datetime.fromisoformat(ADP_META['updated_utc'].replace('Z', '+00:00')):%b %-d, %Y}"
+        except (KeyError, ValueError):
+            when = "date unknown"
+        st.caption("Averaged across " + ", ".join(ADP_META.get("sources", [])) + f". Updated {when}.")
         with st.expander("Source status"):
             for k, v in ADP_META.get("status", {}).items():
                 st.write(f"{'OK' if v.startswith('ok') else 'FAILED'} · **{k}** — {v}")
     else:
-        st.warning("No ADP pulled yet. Run `python scripts/refresh_adp.py`.")
+        st.warning("No ADP pulled yet. It fills in with the next daily refresh.")
 
 
 def render_refresh_control() -> None:

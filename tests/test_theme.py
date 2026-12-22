@@ -80,3 +80,32 @@ def test_playoff_home_has_no_glow_outside_the_scene():
     css = APP[APP.index("_PO_CSS = "):APP.index("def _po_week")]
     assert "gradient" not in css and "border-left:3px" not in css and "opacity" not in css.replace("never in opacity", "")
     assert not re.search(r"#[0-9a-f]{3,6}\b", css), "colours come from the tokens"
+
+
+def _curve():
+    return {"weeks": [1, 2, 3], "budget": 100,
+            "teams": [{"owner": str(i), "total": v, "points": [0, v, v]} for i, v in enumerate([74, 69, 0, 0, 0, 1])]}
+
+
+def test_pot_chart_labels_never_overlap_or_leave_the_chart():
+    svg = theme.burndown_svg(_curve(), {str(i): f"T{i}" for i in range(6)}, highlight="1")
+    for chart in svg.split("<svg")[1:]:
+        height = float(re.search(r'viewBox="0 0 \d+ (\d+)"', chart).group(1))
+        ys = sorted(float(y) for y in re.findall(r'class="n[^"]*" x="\d+" y="([\d.]+)"', chart))
+        assert len(ys) == 6
+        assert all(b - a >= 15.9 for a, b in zip(ys, ys[1:])), ys
+        assert ys[0] > 0 and ys[-1] < height
+
+
+def test_pot_chart_colours_only_the_highlighted_team():
+    svg = theme.burndown_svg(_curve(), {}, highlight="1")
+    assert svg.count('class="l on"') == 2 and svg.count('class="n on"') == 2   # wide + phone
+    assert 'class="l on"' not in theme.burndown_svg(_curve(), {})
+
+
+def test_no_developer_text_on_the_page():
+    assert "python scripts/" not in "\n".join(l for l in APP.splitlines() if "st." in l)
+
+
+def test_no_list_scrolls_inside_its_own_box():
+    assert not re.search(r"max-height:\d+px;overflow", APP)
