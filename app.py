@@ -4901,7 +4901,7 @@ def render_odds() -> None:
     body = []
     n = len(rows)
     for i, r in enumerate(rows):
-        tag = ('<span class="rk-badge">Out</span>' if r["Out"] else
+        tag = ('<span class="rk-badge out">Out</span>' if r["Out"] else
                f'<span class="kept-badge">{"Champion" if len(alive) == 1 else "Favorite"}</span>' if i == 0 else
                ('<span class="rk-badge">Longshot</span>' if i >= n - 2 else ""))
         keepers = ", ".join(r["Best"][:3]) or "—"

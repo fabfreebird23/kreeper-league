@@ -576,7 +576,7 @@ table.dt tr.swap td{ background:rgba(240,179,87,.08); }
   border-radius:8px; padding:8px 12px; font-size:12px; }
 .gm b{ text-align:right; } .gm em{ grid-column:1/-1; font-style:normal; font-size:12px; font-weight:600; color:var(--muted); margin-top:4px; }
 .gm.in{ border-color:rgba(127,216,180,.6); } .gm.in em{ color:var(--teal); }
-.gm.pre{ border-color:rgba(212,177,94,.55); } .gm.pre em{ color:var(--gold); }
+.gm.pre em{ color:var(--muted); }
 .gm.post{ color:var(--muted); padding:8px 8px; font-size:12px; }
 
 .forow{ display:grid; grid-template-columns:1fr 64px 1fr; align-items:center; border-top:1px solid var(--line);
@@ -1111,6 +1111,14 @@ i.mf.gw-f{ width:40px; height:40px; border-color:var(--gold); }
 .rule-block h4{ font-size:20px !important; text-transform:none !important; }
 .rule-k{ font-size:12px !important; color:var(--gold) !important; }
 .motion .mo-head{ font-family:var(--font-display) !important; font-weight:500 !important; font-size:16px !important; }
+/* a flagged player's risk label is a phrase, not a number: let its column grow
+   and keep it off the score */
+.kx .xl{ grid-template-columns:42px 34px minmax(0,1fr) minmax(40px,140px) minmax(64px,max-content) 48px; }
+.kx .xl-r{ white-space:nowrap; }
+[data-testid="stMarkdownContainer"] .kx .xl.swap .xl-s{ color:var(--on-royal) !important; }
+[data-testid="stMarkdownContainer"] .kx .xl.swap .xl-r span.rkp.rkp{ background:var(--bg); border-color:transparent; }
+.wk-cols > *{ min-width:0; }
+.rk-badge.out{ background:none; color:var(--muted); box-shadow:inset 0 0 0 1px var(--line); }
 /* small text that wraps keeps a tight line, and short unit words stay whole */
 .todo span, .todo .tv i, .kx .lt-t span, .kx .mk-n span, .kx .mm-s i, .kc-how, .kx .bh-grid i{ line-height:1.4 !important; display:inline-block; }
 .todo .tv{ white-space:nowrap; flex:none; }
@@ -1128,6 +1136,9 @@ i.mf.gw-f{ width:40px; height:40px; border-color:var(--gold); }
   .kx .bh-duo{ height:88px; max-height:88px; top:0; bottom:auto; right:8px; opacity:.8; }
   .kx .bh:has(.bh-duo) .bh-k, .kx.bh:has(.bh-duo) .bh-k{ padding-right:112px; }
   .kx .mcard{ height:264px; }
+  .kx .xl{ grid-template-columns:34px 30px minmax(0,1fr) minmax(48px,max-content) 40px; }
+  table.dt td{ padding:4px 6px; }
+  .kx .khs{ grid-template-columns:30px minmax(0,1fr) 40px 44px 40px minmax(0,1fr); } .kx .hp{ font-size:16px; white-space:nowrap; }
   /* the two faces sit further back so the names and scores read over them */
   .kx .xb-s.me .xb-ph.xb-mg, .kx .xb-s.op .xb-ph.xb-mg{ opacity:.28; }
   .kx .xb-s.fight{ min-height:128px; }
