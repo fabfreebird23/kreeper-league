@@ -166,6 +166,9 @@ h3, h5{ font-family:var(--font-body) !important; font-weight:600 !important; col
 .stApp button [data-testid="stMarkdownContainer"], .stApp button p{ color:inherit; font-size:inherit; }
 /* one focus ring, for the keyboard, on everything that can take focus */
 :is(a, button, summary, [tabindex="0"], [role="button"]):focus-visible{ outline:2px solid var(--ink) !important; outline-offset:2px; box-shadow:none !important; }
+/* a select's own input is narrower than its box, so the box carries the ring */
+[role="combobox"]:focus-visible{ outline:none !important; }
+:is([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) :is([role="group"], [data-baseweb="select"]):has(:focus-visible){ outline:2px solid var(--ink) !important; outline-offset:2px; }
 
 /* ---- tables: quiet header, 44px rows, hairlines between rows and nowhere else ---- */
 .neonwrap{ overflow-x:auto; }
@@ -425,6 +428,7 @@ table.lb td.pw{ vertical-align:middle; min-width:56px; }
 span.mechip{ cursor:pointer; user-select:none; }
 .ico{ width:16px; height:16px; flex:none; display:block; }
 .bb-pop-item.leaf-active{ background:var(--royal); }
+.bb-pop-item.leaf-active .sub{ color:var(--on-royal); }
 /* on a phone the bar is docked: full width, solid, nothing showing under it */
 @media (max-width:640px){
   .bottom-bar-wrap{ bottom:0; }
@@ -1126,7 +1130,8 @@ i.mf.gw-f{ width:40px; height:40px; border-color:var(--gold); }
   /* the two faces sit further back so the names and scores read over them */
   .kx .xb-s.me .xb-ph.xb-mg, .kx .xb-s.op .xb-ph.xb-mg{ opacity:.28; }
   .kx .xb-s.fight{ min-height:128px; }
-  table.lb td .badge, table.lb td.pl :is(.chip, .badge){ margin-right:8px; }
+  table.lb-mock{ min-width:460px; }
+  table.lb td.pl :is(.kept-badge, .rk-badge){ margin-left:4px; }
   .kx.xb-tiles b{ white-space:normal; line-height:1.2; }
   .kx .lt{ grid-template-columns:28px minmax(0,1fr) 56px 60px; }
 }
