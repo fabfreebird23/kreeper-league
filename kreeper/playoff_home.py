@@ -23,20 +23,14 @@ from __future__ import annotations
 import random
 from typing import Dict, List, Optional, Tuple
 
-from . import gameday, playoffs, sleeper
+from . import gameday, playoffs, season as season_mod, sleeper
 
 
 def nfl_week() -> int:
     """Sleeper's NFL week, NOT clamped to the regular season the way
     season.current_week() is (that one stays on the last regular-season week
     all through the playoffs). 0 in the pre- and off-season."""
-    state = sleeper.get_nfl_state() or {}
-    if str(state.get("season_type") or "") in ("pre", "off"):
-        return 0
-    try:
-        return int(state.get("week") or 0)
-    except (TypeError, ValueError):
-        return 0
+    return season_mod.nfl_week()
 
 
 def playoff_window(league_id: str) -> Tuple[int, int]:
@@ -44,6 +38,25 @@ def playoff_window(league_id: str) -> Tuple[int, int]:
     s = playoffs._settings(league_id)
     rounds = _round_weeks(s)
     return s["last_regular"], rounds[-1][-1]
+
+
+def in_playoffs(league_id: str) -> bool:
+    """True from the first playoff week on (it stays True after the final,
+    until Sleeper's clock goes to the off-season)."""
+    return nfl_week() > playoff_window(league_id)[0]
+
+
+def week_line(league_id: str) -> str:
+    """Where the season is, for the masthead: "Week 4 of 13", "Playoffs · Week
+    16 of 17", "Playoffs · final" once the last week is over, "" before
+    kickoff."""
+    wk = nfl_week()
+    lo, hi = playoff_window(league_id)
+    if not wk:
+        return ""
+    if wk <= lo:
+        return f"Week {wk} of {lo}"
+    return f"Playoffs · Week {wk} of {hi}" if wk <= hi else "Playoffs · final"
 
 
 def _round_weeks(s: dict) -> List[List[int]]:
@@ -178,6 +191,32 @@ def build_games(wb: List[dict], lb: List[dict], rounds: List[List[int]],
             if key:
                 out[key] = g
     return out
+
+
+def week_games(state: Optional[dict], week: int) -> List[dict]:
+    """The bracket games with a leg in `week` whose two teams are known, title
+    bracket first. Sleeper only fills in a playoff week's matchup_ids once the
+    round starts, so the brackets are what says who plays whom."""
+    order = ("final", "third", "sf1", "sf2", "fifth", "seventh", "c1", "c2")
+    games = [g for g in ((state or {}).get("games") or {}).values()
+             if week in g["weeks"] and g["a"] and g["b"]]
+    return sorted(games, key=lambda g: order.index(g["key"]) if g["key"] in order else len(order))
+
+
+def title_odds(state: Optional[dict]) -> Dict[str, dict]:
+    """{owner: {"pct": chance of the title, "alive": can still win it}} for
+    every team in either bracket, from bracket_state(). The same numbers as the
+    playoff Home; a team in the consolation bracket, or beaten in the title
+    bracket, is 0 and not alive."""
+    if not state or not state.get("place"):
+        return {}
+    final = (state.get("games") or {}).get("final") or {}
+    if final.get("state") == "final":
+        alive = {final["winner"]}
+    else:
+        alive = set((final.get("cands_a") or []) + (final.get("cands_b") or []))
+    return {o: {"pct": p.get(1, 0.0) if o in alive else 0.0, "alive": o in alive}
+            for o, p in state["place"].items()}
 
 
 def place_if(cond: Dict[tuple, List[int]], offset: int, mid: int, owners) -> Dict[str, dict]:

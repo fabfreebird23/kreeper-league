@@ -2,7 +2,9 @@
 
 The default response caps players, so we send an X-Fantasy-Filter header to pull
 the full board sorted by PPR draft rank. averageDraftPosition is 0 in the early
-offseason before drafts populate it; we drop zeros.
+offseason before drafts populate it; we drop zeros. Once draft season is over
+it goes the other way: every player reads the same number (170.0), which says
+nothing about anyone and drags down whoever ESPN lists, so that's an error too.
 """
 from __future__ import annotations
 
@@ -70,4 +72,6 @@ def fetch(season: int, scoring: str = "ppr") -> List[AdpRow]:
                 adp=float(adp),
             )
         )
+    if len(rows) > 1 and len({r.adp for r in rows}) == 1:
+        raise ValueError(f"ESPN: every player has the same ADP ({rows[0].adp:g}); not in draft season")
     return rows

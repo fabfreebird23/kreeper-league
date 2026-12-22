@@ -136,12 +136,13 @@ def test_dead_money_moves_sorted_newest_first():
 
 # --------------------------------------------------------------- payout splits
 def _bracket_2round(r1, r2_p1, r2_p3):
-    """A 2-round, 4-team bracket (mirrors the helper in test_lottery.py)."""
+    """A 2-round, 4-team bracket (mirrors the helper in test_lottery.py).
+    The placement games carry a `w`: Sleeper has marked them played."""
     return [
         {"m": 1, "r": 1, "t1": r1[0][0], "t2": r1[0][1]},
         {"m": 2, "r": 1, "t1": r1[1][0], "t2": r1[1][1]},
-        {"p": 1, "m": 3, "r": 2, "t1": r2_p1[0], "t2": r2_p1[1]},
-        {"p": 3, "m": 4, "r": 2, "t1": r2_p3[0], "t2": r2_p3[1]},
+        {"p": 1, "m": 3, "r": 2, "t1": r2_p1[0], "t2": r2_p1[1], "w": r2_p1[0]},
+        {"p": 3, "m": 4, "r": 2, "t1": r2_p3[0], "t2": r2_p3[1], "w": r2_p3[0]},
     ]
 
 
@@ -217,6 +218,34 @@ def test_pot_split_refund_capped_at_pot_so_fifth_never_goes_negative():
             c.stop()
     assert split["third_place"]["refund"] == 90
     assert split["fifth_place"]["amount"] == 0
+
+
+def test_no_payouts_are_named_while_the_last_round_is_still_being_played():
+    """Mid-round scores already have a leader in every game; that isn't a
+    result until Sleeper marks the placement games played."""
+    rosters = _rosters({i: (f"o{i}", 10, []) for i in range(1, 9)})
+    live = lambda br: [{k: v for k, v in g.items() if k != "w"} for g in br]  # noqa: E731
+    ctxs = _patched(rosters) + [patch("kreeper.sleeper.get_winners_bracket", return_value=live(_WB)),
+                                patch("kreeper.sleeper.get_losers_bracket", return_value=live(_LB))]
+    for c in ctxs:
+        c.start()
+    try:
+        assert faab.pot_split("fake") is None
+        assert faab.entry_pot("fake") is None
+    finally:
+        for c in reversed(ctxs):
+            c.stop()
+
+
+def test_split_range_never_offers_third_place_the_whole_pot():
+    spent = {"a": 12, "b": 41, "c": 100, "d": 130}
+    r = faab.split_range(283, spent, ["a", "b"])
+    assert r == {"refund": (12, 41), "rest": (242, 271)}
+    # one team left who can win it: a single figure each, and they add up
+    r = faab.split_range(283, spent, ["b"])
+    assert r == {"refund": (41, 41), "rest": (242, 242)}
+    # nobody known: nothing promised to 3rd
+    assert faab.split_range(283, spent, []) == {"refund": (0, 0), "rest": (283, 283)}
 
 
 def test_entry_pot_pays_runner_up_double_and_champion_the_balance():

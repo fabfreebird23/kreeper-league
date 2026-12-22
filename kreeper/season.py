@@ -33,17 +33,26 @@ def regular_season_weeks(league_id: Optional[str] = None) -> int:
     return max(0, int(settings.get("playoff_week_start") or 15) - 1)
 
 
-def current_week(league_id: Optional[str] = None) -> int:
-    """The league's current week per Sleeper's global NFL clock, clamped to
-    this league's regular season. 0 means the season hasn't started."""
+def nfl_week() -> int:
+    """The real NFL week per Sleeper's clock, playoffs included. 0 in the pre-
+    and off-season. The NFL's own postseason restarts Sleeper's count at 1, so
+    it reads as week 19 on: after every fantasy week, never back at week 1."""
     state = sleeper.get_nfl_state() or {}
-    if str(state.get("season_type") or "") in ("pre", "off"):
+    kind = str(state.get("season_type") or "")
+    if kind in ("pre", "off"):
         return 0
     try:
         wk = int(state.get("week") or 0)
     except (TypeError, ValueError):
         return 0
-    return max(0, min(wk, regular_season_weeks(league_id)))
+    return wk + 18 if kind == "post" and 0 < wk <= 18 else wk
+
+
+def current_week(league_id: Optional[str] = None) -> int:
+    """nfl_week() clamped to this league's regular season: it stays on the last
+    regular-season week all through the playoffs. For regular-season logic
+    only; anything about the week being played wants nfl_week()."""
+    return max(0, min(nfl_week(), regular_season_weeks(league_id)))
 
 
 def week_results(league_id: Optional[str] = None, week: int = 1) -> List[Dict[str, Any]]:
@@ -110,7 +119,7 @@ def week_is_final(league_id: Optional[str] = None, week: int = 1) -> bool:
     if not cur:
         return True
     lg_season = str(sleeper.get_league(league_id).get("season") or config.current_season())
-    if str(state.get("season") or lg_season) != lg_season or str(state.get("season_type")) == "off":
+    if str(state.get("season") or lg_season) != lg_season or str(state.get("season_type")) in ("off", "post"):
         return True
     if week < cur:
         return True
