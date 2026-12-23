@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- Stands in for the page Streamlit Community Cloud puts around the app, as
+     watched on the live site on 2026-12-22: the app sits in a same-origin frame
+     at /~/+/, made by script; every SET_QUERY_PARAM the app posts becomes a NEW
+     history entry out here, even when the address is already that one; and
+     nobody tells the app when this page goes Back or Forward. -->
+<title>wrapper</title>
+<style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%;display:block}</style>
+<div id="root"></div>
+<script>
+  if (!history.state) history.replaceState({idx: 0}, '');
+  window.addEventListener('message', function(e){
+    if (!e.data || e.data.type !== 'SET_QUERY_PARAM') return;
+    history.pushState({usr: null, key: Math.random().toString(36).slice(2, 10), idx: ((history.state || {}).idx || 0) + 1}, '',
+                      location.pathname + e.data.queryParams);
+  });
+  var f = document.createElement('iframe');
+  f.title = 'streamlitApp';
+  f.setAttribute('sandbox', 'allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts allow-downloads');
+  f.src = '/~/+/' + location.search;
+  document.getElementById('root').appendChild(f);
+</script>

@@ -219,12 +219,13 @@ def bar_html(phase: str, season: int, teams: Iterable[tuple], me: Optional[str] 
 
 
 def config(phase: str, season: int, teams: Iterable[tuple], key: str, me: Optional[str],
-           now_playing: bool = NOW_PLAYING) -> dict:
-    """What nav.js needs each run."""
+           now_playing: bool = NOW_PLAYING, was: Optional[str] = None) -> dict:
+    """What nav.js needs each run. `was` is the key an old link asked for, when
+    it isn't `key`: nav.js puts today's address in its place."""
     teams = list(teams)
     return {"html": bar_html(phase, season, teams, me, now_playing),
             "tabs": {k: t.key for t in tabs(phase, now_playing) for _l, keys in t.groups for k in keys},
-            "key": key, "me": me, "owners": [o for o, _n, _t in teams]}
+            "key": key, "was": was, "me": me, "owners": [o for o, _n, _t in teams]}
 
 
 def script(cfg: dict) -> str:

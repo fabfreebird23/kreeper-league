@@ -6116,13 +6116,13 @@ LEAF_ALIASES = {
 
 
 def _resolve_leaf(section: str, leaves_by_group: dict, default_g: str):
-    """(group, leaf) for the current URL, following LEAF_ALIASES and writing
-    the canonical pair back so the nav highlights the right item."""
+    """(group, leaf) for the current URL, following LEAF_ALIASES. nav.js then
+    corrects the address in place: writing st.query_params here would add a
+    history entry, and Back would land on the old link again."""
     g = st.query_params.get("g", default_g)
     t = st.query_params.get("t", "")
     if (g, t) in LEAF_ALIASES.get(section, {}):
         g, t = LEAF_ALIASES[section][(g, t)]
-        st.query_params["g"], st.query_params["t"] = g, t
     if g not in leaves_by_group:
         g = default_g
     if t not in dict(leaves_by_group[g]):
@@ -6142,8 +6142,10 @@ if page in ("preseason", "inseason"):
     G, T = (_resolve_leaf("preseason", PRESEASON_LEAVES, "keepers") if page == "preseason"
             else _resolve_leaf("inseason", INSEASON_LEAVES, "week"))
     PAGE_KEY = f"{page}/{G}/{T}"
+    _asked = (st.query_params.get("g"), st.query_params.get("t"))
+    OLD_KEY = f"{page}/{_asked[0]}/{_asked[1]}" if _asked in LEAF_ALIASES.get(page, {}) else None
 else:
-    PAGE_KEY = "home"
+    PAGE_KEY, OLD_KEY = "home", None
 
 
 _MOTION_JS = r"""
@@ -6175,7 +6177,7 @@ def render_bottom_bar() -> None:
     needs window.top. The frame is sandboxed without allow-top-navigation, so
     everything that navigates runs through P.eval in the page's realm."""
     cfg = nav.config(_current_phase(), SEASON,
-                     [(o, m["name"], m.get("team") or "") for o, m in MANAGERS.items()], PAGE_KEY, _me())
+                     [(o, m["name"], m.get("team") or "") for o, m in MANAGERS.items()], PAGE_KEY, _me(), was=OLD_KEY)
     components.html(
         "<script>(function(){"
         "try { const topDoc = window.top.document;"

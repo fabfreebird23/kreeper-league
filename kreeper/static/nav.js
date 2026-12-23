@@ -47,16 +47,58 @@
   var watch = null, timer = 0;
   function go(href, replace){
     var url = location.pathname + href;
-    if (!state()) { location.assign(url); return; }
-    history[replace ? 'replaceState' : 'pushState']({}, '', url);
+    if (HOST && !replace) going.push(plain(href));
+    if (!state()) { location[replace || HOST ? 'replace' : 'assign'](url); return; }
+    history[replace || HOST ? 'replaceState' : 'pushState']({}, '', url);
     rerun();
   }
   function rerun(){
     window.dispatchEvent(new PopStateEvent('popstate', {state: {}}));
   }
+
+  // Community Cloud runs the app in a frame (at /~/+/) of a page of its own.
+  // That page adds a history entry for every address the app reports, a repeat
+  // of the one it's on included, and doesn't tell the app about Back. Two
+  // entries per page change, half of them moving only the address. So on Cloud
+  // the history is the outer page's alone: the app replaces its own address,
+  // a page change gets the one entry out there, and Back or Forward out there
+  // is followed in here.
+  var HOST = (function(){
+    try { var p = window.parent; return p !== window && p.document && location.pathname.indexOf('/~/+') === 0 ? p : null; } catch(_) { return null; }
+  })(), going = [];
+  function plain(search){
+    var q = new URLSearchParams(search);
+    q.delete('embed'); q.delete('embed_options');
+    return q.toString();
+  }
+  function hostAddress(search){ HOST.history.replaceState(HOST.history.state, '', HOST.location.pathname + search); }
+  function follow(){
+    if (plain(HOST.location.search) !== plain(location.search)) go(HOST.location.search || '?', true);
+  }
+  if (HOST) (function(){
+    // Chrome runs a window's message listeners in the order they were added, so
+    // Cloud's can't be headed off; the entry it goes on to add can.
+    var h = HOST.history, real = h.pushState, live = true;
+    function push(s, title, url){
+      var u = live && url != null && new URL(url, HOST.location.href);
+      if (!u || u.pathname !== HOST.location.pathname) return real.apply(h, arguments);
+      var q = plain(u.search), there = plain(HOST.location.search) === q, at = going.indexOf(q);
+      if (at >= 0) going.splice(0, at + 1);
+      if (there) return;
+      if (at >= 0) return real.apply(h, arguments);
+      // not a page change: the saved team put back, say. A report from before a
+      // newer Back is dropped, the app is already on its way elsewhere.
+      if (q === plain(location.search)) hostAddress(u.search);
+    }
+    h.pushState = push;
+    on(HOST, 'popstate', follow);
+    on(window, 'pagehide', function(e){ if (!e.persisted) ac.abort(); });
+    ac.signal.addEventListener('abort', function(){ live = false; if (h.pushState === push) h.pushState = real; });
+  })();
   // every address change, ours or the back button's
   function moved(){
     var k = keyOf(location.search);
+    if (root && openSheet()) closeAll();
     if (root && cfg.tabs[k]) mark(k);
     var s = scroller(); if (s) s.scrollTop = 0;
     setMini(false);
@@ -228,6 +270,14 @@
         if (first) root.className = 'enter';
         doc.body.appendChild(root); find('');
         if (window.__kbNow) window.__kb.now(window.__kbNow);
+        if (first && HOST && HOST.location.search) follow();   // Back was pressed while this loaded
+      }
+      // an old link: show the page's address of today, without a new entry
+      if (c.was && keyOf(location.search) === c.was) {
+        var now = new URLSearchParams(location.search), to = c.key.split('/');
+        now.set('g', to[1]); now.set('t', to[2]);
+        history.replaceState({}, '', location.pathname + '?' + now);
+        if (HOST) hostAddress('?' + now);
       }
       mark(c.key);
       // a bare URL with a team saved on this device: put the team back. The

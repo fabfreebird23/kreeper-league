@@ -128,3 +128,18 @@ def test_bar_moves_only_by_transform_and_opacity():
 def test_bar_stays_under_streamlits_menus_and_dialogs():
     css = theme.CSS[theme.CSS.index("/* ---- the bottom bar"):theme.CSS.index("/* ---------------- mobile")]
     assert max(int(z) for z in re.findall(r"z-index:(\d+)", css)) < 999990
+
+
+# ------------------------------------------------------------- the back button
+# The real thing is walked in Chrome by tests/browser/history_check.py.
+def test_an_old_link_is_corrected_without_a_new_entry():
+    """Writing st.query_params makes Streamlit push an entry, and Back would
+    land on the old link again."""
+    assert not re.search(r"st\.query_params(?:\[[^]]+\](?:, st\.query_params\[[^]]+\])* = |\.update|\.from_dict)", APP)
+    assert nav.config("in_season", 2026, TEAMS, "inseason/week/matchup", "1", was="inseason/week/lineup")["was"]
+    assert "c.was" in JS and "was=OLD_KEY" in APP
+
+
+def test_on_cloud_the_outer_page_keeps_the_history():
+    assert "history[replace || HOST ? 'replaceState' : 'pushState']" in JS
+    assert "on(HOST, 'popstate', follow)" in JS and "h.pushState = real" in JS
