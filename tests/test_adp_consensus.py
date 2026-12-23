@@ -130,3 +130,17 @@ def test_the_daily_workflow_commits_the_history():
     root = Path(__file__).resolve().parent.parent
     added = [ln for ln in (root / ".github/workflows/adp.yml").read_text().splitlines() if "git add" in ln]
     assert "data/adp_history_*.json" in added[0]
+
+
+def test_the_saved_history_has_no_source_change_in_it():
+    # Nov 9 to Dec 22 was rebuilt from old daily lists without ESPN (every
+    # player at 170 from Dec 8) and MFL (gone from Dec 11), like today's list.
+    root = Path(__file__).resolve().parent.parent
+    hist = json.loads((root / "data" / "adp_history_2026.json").read_text())
+    days = [d for d in sorted(hist) if "2026-11-09" <= d <= "2026-12-22"]
+    if not days:  # aged out of the 45 kept
+        return
+    for d in days:
+        ranks = [r for r, _name, _pos in hist[d].values()]
+        assert sorted(ranks) == list(range(1, 562)), d
+        assert not any(name == "nan" or pos == "nan" for _r, name, pos in hist[d].values()), d

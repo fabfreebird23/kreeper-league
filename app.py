@@ -5124,7 +5124,12 @@ def render_adp() -> None:
         unsafe_allow_html=True,
     )
     more()
-    st.caption(f"Move: {_day(mv['prior'])} to {_day(mv['latest'])}." if mv["moves"] else f"Move: {_no_movement(mv)}")
+    if not mv["moves"]:
+        st.caption(f"Move: {_no_movement(mv)}")
+    elif any(move_map.values()):
+        st.caption(f"Move: {_day(mv['prior'])} to {_day(mv['latest'])}.")
+    else:
+        st.caption(f"Move: no player changed rank from {_day(mv['prior'])} to {_day(mv['latest'])}.")
 
 
 def _day(iso: str) -> str:
@@ -5152,15 +5157,16 @@ def render_adp_trends() -> None:
         why = _no_movement(mv)
         st.info(why[0].upper() + why[1:])
         return
+    # Only players currently inside the draft pool — deep-waiver churn isn't useful.
+    moves = [m for m in mv["moves"] if abs(m["delta"]) >= 1 and m["now"] <= DRAFT_SCOPE_RANK]
+    if not moves:
+        st.info(f"No top-{DRAFT_SCOPE_RANK} player moved from {_day(mv['prior'])} to {_day(mv['latest'])}. "
+                "Draft sites mostly stop updating their ADP once the season starts.")
+        return
     short = (f"Only {mv['span']} day{'s' if mv['span'] != 1 else ''} of history so far. " if mv["span"] < win - 1 else "")
     st.caption(f"{short}Consensus ADP from **{_day(mv['prior'])}** to **{_day(mv['latest'])}**, limited to the "
                f"top {DRAFT_SCOPE_RANK} by current consensus ADP (the realistic draft pool). "
                "A riser is being drafted earlier.")
-    # Only players currently inside the draft pool — deep-waiver churn isn't useful.
-    moves = [m for m in mv["moves"] if abs(m["delta"]) >= 1 and m["now"] <= DRAFT_SCOPE_RANK]
-    if not moves:
-        st.info(f"No top-{DRAFT_SCOPE_RANK} players moved over this window yet.")
-        return
     # Split by direction so a faller never lands in the risers column (and vice
     # versa) when there are fewer than 15 of one kind.
     risers = sorted([m for m in moves if m["delta"] > 0], key=lambda x: -x["delta"])[:15]
