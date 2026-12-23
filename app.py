@@ -3250,7 +3250,8 @@ def _po_hero_data(cx, cur: int) -> dict:
             else:
                 done = sum(1 for l in g["legs"] if l["a"][0] != "proj")
                 e["sa"], e["sb"] = f'{g["tot_a"]:.1f}', f'{g["tot_b"]:.1f}'
-                e["line"] = plain(f'proj {g["proj_a"]:.0f}–{g["proj_b"]:.0f} · {_po_pct(pa)}/{_po_pct(100 - pa)}%')
+                e["line"] = plain(f'proj {g["proj_a"]:.0f}–{g["proj_b"]:.0f} · {_po_pct(pa)}/{_po_pct(100 - pa)}%')\
+                    .replace("&lt;", "<").replace("&gt;", ">")
                 e["unit"] = "so far"
                 e["pj"] = plain(f'score so far · leg {max(done, 1)} of {len(g["weeks"])} · proj {g["proj_a"]:.0f}–'
                                 f'{g["proj_b"]:.0f} · win {_po_pct(pa)}% / {_po_pct(100 - pa)}%')
