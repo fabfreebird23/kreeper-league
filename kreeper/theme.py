@@ -384,7 +384,6 @@ table.lb td.pw{ vertical-align:middle; min-width:56px; }
 [data-testid="stElementContainer"]:has(.masthead) + [data-testid="stElementContainer"] .sechead{ margin-top:0; }
 [data-testid="stElementContainer"]:has(.masthead) + [data-testid="stElementContainer"] .sechead h2{ font-size:28px !important; }
 
-/* the bottom bar: the site's only nav, so the page keeps room for it at its foot */
 /* Own the content column's horizontal padding rather than inheriting whatever
    Streamlit's default is, because the full-bleed masthead cancels exactly this
    value with a negative margin — if the two ever disagree the band either
@@ -393,54 +392,131 @@ table.lb td.pw{ vertical-align:middle; min-width:56px; }
   --block-pad:3rem;
   padding-left:var(--block-pad) !important; padding-right:var(--block-pad) !important;
   padding-top:0 !important;
-  padding-bottom:112px !important; }
-.bottom-bar-wrap{ position:fixed; left:0; right:0; bottom:16px; display:flex; justify-content:center; z-index:1000; pointer-events:none; }
-.bottom-bar{ pointer-events:auto; display:flex; gap:4px; background:var(--panel); border:1px solid rgba(255,255,255,.14); border-radius:12px;
-  padding:4px; box-shadow:0 8px 24px rgba(0,0,0,.5); }
-.navlink{ display:flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:0 20px; border:0; border-radius:8px;
-  background:none; font:600 14px var(--font-body); color:var(--muted) !important; text-decoration:none !important; white-space:nowrap;
-  cursor:pointer; transition:background var(--fast), color var(--fast); }
-.navlink:hover, .navlink[aria-expanded="true"]{ background:var(--hover); color:var(--ink) !important; }
-.navlink.active, .navlink.active:hover{ background:var(--royal); color:var(--ink) !important; }
+  padding-bottom:calc(108px + var(--kb-pad) + env(safe-area-inset-bottom)) !important; }
 
-/* the sheets: every sub-page of a section, one tap away, over a scrim. Also
-   the team menu, hung from the masthead chip. Hidden means visibility:hidden,
-   so a closed sheet's links are out of the tab order. */
-.bb-scrim{ position:fixed; inset:0; background:rgba(0,0,0,0); pointer-events:none; transition:background var(--mid); z-index:998; }
-.bb-scrim.on{ background:rgba(0,0,0,.6); pointer-events:auto; }
-.bb-pop{ position:fixed; left:50%; bottom:84px; width:min(560px, calc(100% - 24px)); max-height:calc(100dvh - 104px); overflow-y:auto;
-  background:var(--panel); border:1px solid rgba(255,255,255,.14); border-radius:12px; padding:12px; box-shadow:0 16px 40px rgba(0,0,0,.6);
-  opacity:0; visibility:hidden; transform:translate(-50%,8px); z-index:999;
-  transition:opacity var(--mid) var(--ease), transform var(--mid) var(--ease), visibility 0s var(--mid); }
-.bb-pop.on{ opacity:1; visibility:visible; transform:translate(-50%,0); transition-delay:0s; }
-.bb-pop-groups{ columns:2; column-gap:12px; }
-.bb-pop-group{ break-inside:avoid; padding-bottom:12px; }
-.bb-pop-label{ font-size:12px; color:var(--muted); padding:4px 12px; }
-.bb-pop-item{ display:flex; align-items:center; justify-content:space-between; min-height:40px; padding:0 12px; border-radius:8px;
-  font-size:14px; font-weight:500; color:var(--ink) !important; text-decoration:none !important; transition:background var(--fast); }
-.bb-pop-item:hover{ background:var(--hover); }
-.bb-pop-item:focus-visible{ outline-offset:-2px; }
-.bb-pop.bb-pop-me{ top:72px; bottom:auto; left:auto; right:16px; width:min(320px, calc(100% - 24px)); transform:translateY(-8px); }
-.bb-pop.bb-pop-me.on{ transform:none; }
-.bb-pop-item .sub{ font-size:12px; font-weight:500; color:var(--muted); margin-left:12px; white-space:nowrap; }
+/* ---- the bottom bar: the site's only nav. A floating capsule of tabs, a
+   round search button beside it, and the picked team's game in a slim bar on
+   top. The page scrolls underneath; the column above keeps room at its foot.
+   Built by nav.py, driven by static/nav.js. This is the one place on the site
+   that uses blur. It lives outside .stApp, so it sets its own type. */
+:root{ --kb-pad:0px; --kb-keys:0px; --kb-edge:rgba(255,255,255,.14); --kb-mat:rgba(24,24,28,.72);
+  --kb-mat-sheet:rgba(24,24,28,.86); --kb-soft:rgba(255,255,255,.1); --kb-blur:blur(24px) saturate(1.6); --kb-move:280ms;
+  --kb-foot:max(12px, calc(env(safe-area-inset-bottom) - 4px)); }
+:root.kb-has-now{ --kb-pad:60px; }
+#kreeper-bar{ font-family:var(--font-body); color:var(--ink); -webkit-tap-highlight-color:transparent; }
+#kreeper-bar :is(button, input){ font-family:inherit; color:inherit; margin:0; }
+#kreeper-bar a{ color:inherit; text-decoration:none; }
+#kreeper-bar [hidden]{ display:none !important; }
+#kreeper-bar.enter .kb-bar{ animation:kb-in var(--kb-move) var(--ease); }
+@keyframes kb-in{ from{ transform:translateY(24px); } }
+.kb-fade{ position:fixed; left:0; right:0; bottom:0; height:calc(120px + var(--kb-foot)); z-index:990; pointer-events:none;
+  background:linear-gradient(to top, rgba(12,12,14,.9), rgba(12,12,14,.6) 45%, rgba(12,12,14,0)); }
+.kb-scrim{ position:fixed; inset:0; z-index:995; background:rgba(0,0,0,.5); opacity:0; pointer-events:none; transition:opacity var(--kb-move) var(--ease); }
+#kreeper-bar.open .kb-scrim{ opacity:1; pointer-events:auto; }
+.kb-bar{ position:fixed; left:0; right:0; bottom:var(--kb-foot); z-index:1000; margin:0 auto; width:min(440px, calc(100% - 24px)); height:60px; pointer-events:none; }
+
+:is(.kb-tabs, .kb-round, .kb-nbg, .kb-sheet){ background:var(--kb-mat); border:1px solid var(--kb-edge); box-sizing:border-box;
+  -webkit-backdrop-filter:var(--kb-blur); backdrop-filter:var(--kb-blur); box-shadow:0 8px 24px rgba(0,0,0,.4); }
+
+/* the tabs, and the highlight that slides between them */
+.kb-tabs{ --i:0; position:absolute; left:0; right:68px; bottom:0; height:60px; padding:3px; border-radius:30px; display:flex; pointer-events:auto;
+  transform-origin:0 100%; transition:opacity var(--mid) var(--ease), transform var(--kb-move) var(--ease), visibility 0s; }
+.kb-ind{ position:absolute; left:3px; top:3px; bottom:3px; width:calc((100% - 6px) / var(--n)); border-radius:27px; background:var(--kb-soft);
+  transform:translateX(calc(var(--i) * 100%)); transition:transform var(--kb-move) var(--ease), opacity var(--mid); }
+.kb-ind.off{ opacity:0; }
+.kb-tab{ position:relative; flex:1 1 0; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+  padding:0; border:0; border-radius:27px; background:none; cursor:pointer; }
+.kb-ic{ position:relative; width:24px; height:24px; transition:transform var(--mid) var(--ease); }
+.kb-i{ width:24px; height:24px; flex:none; display:block; }
+.kb-i.on{ position:absolute; inset:0; opacity:0; } .kb-i .cut{ stroke:#26262c; }
+.kb-ic .kb-i{ transition:opacity var(--mid) var(--ease); }
+.kb-l{ font-size:12px; font-weight:500; line-height:16px; white-space:nowrap; }
+.kb-tab[aria-current]{ color:var(--blue) !important; } .kb-tab[aria-current] .kb-l{ font-weight:600; }
+.kb-tab[aria-current] .kb-i.on, .kb-mini .kb-i.on{ opacity:1; } .kb-tab[aria-current] .kb-i:not(.on), .kb-mini .kb-i:not(.on){ opacity:0; }
+.kb-tab[aria-expanded="true"]:not([aria-current]){ background:rgba(255,255,255,.06); }
+.kb-bar :is(.kb-tab, .kb-round):active .kb-ic, .kb-search:active > .kb-i{ transform:scale(.9); }
+
+/* the round buttons: search on the right; on the left, what the tabs shrink to */
+.kb-round{ position:absolute; bottom:0; width:60px; height:60px; border-radius:50%; padding:0; display:flex; align-items:center; justify-content:center;
+  cursor:pointer; pointer-events:auto; transition:opacity var(--mid) var(--ease), transform var(--kb-move) var(--ease), visibility 0s; }
+.kb-search{ right:0; transform-origin:100% 100%; }
+.kb-search[aria-expanded="true"]{ color:var(--blue) !important; }
+.kb-round.kb-mini{ left:0; width:52px; height:52px; color:var(--blue) !important; opacity:0; visibility:hidden; transform:scale(1.15); transform-origin:0 100%; transition-delay:0s, 0s, var(--kb-move); }
+.kb-bar.mini .kb-mini{ opacity:1; visibility:visible; transform:none; transition-delay:0s; }
+.kb-bar.mini .kb-tabs{ opacity:0; visibility:hidden; transform:scale(.7); transition-delay:0s, 0s, var(--kb-move); }
+.kb-bar.mini .kb-search{ transform:scale(.8667); }
+
+/* your game */
+.kb-now{ position:absolute; left:0; right:0; bottom:68px; height:52px; padding:0 16px 0 8px; display:flex; align-items:center; justify-content:space-between; gap:8px;
+  border-radius:26px; pointer-events:auto; transition:opacity var(--mid) var(--ease); }
+.kb-bar.mini .kb-now{ left:60px; right:60px; bottom:0; }
+#kreeper-bar.open .kb-now{ opacity:0; pointer-events:none; }
+.kb-nbg{ position:absolute; inset:0; border-radius:26px; transform-origin:0 50%; }
+.kb-nl{ position:relative; display:flex; align-items:center; gap:8px; min-width:0; }
+.kb-nf{ display:flex; flex:none; } .kb-nf i.mf.mf{ width:36px; height:36px; border-color:var(--gold); }
+.kb-nf i.mf + i.mf{ margin-left:-12px; border-color:var(--royal-hi); }
+.kb-nt{ min-width:0; } .kb-nt :is(b, small), .kb-ns :is(b, small){ display:block; white-space:nowrap; }
+.kb-nt :is(b, small){ overflow:hidden; text-overflow:ellipsis; }
+.kb-nt b{ font-size:14px; font-weight:600; line-height:18px; } .kb-now small{ font-size:12px; line-height:16px; color:#b6b6be; }
+.kb-ns{ position:relative; flex:none; text-align:right; font-variant-numeric:tabular-nums; }
+.kb-ns b{ font-size:14px; font-weight:600; line-height:18px; } .kb-ns em{ font-style:normal; color:var(--gold); } .kb-ns small.on{ color:var(--teal); }
+.kb-sr{ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.kb-bar.mini .kb-now{ padding:0 14px 0 8px; } .kb-bar.mini .kb-nf i.mf.mf{ width:32px; height:32px; } .kb-bar.mini .kb-nf i.mf + i.mf{ margin-left:-16px; }
+
+/* the sheets: a section's pages, or search, risen from the bar. Closed means
+   visibility:hidden, so their links are out of the tab order. */
+.kb-sheet{ position:absolute; left:0; right:0; bottom:calc(68px + max(0px, var(--kb-keys) - 68px)); display:flex; flex-direction:column; overflow:hidden; border-radius:28px;
+  background:var(--kb-mat-sheet); box-shadow:0 16px 40px rgba(0,0,0,.5); pointer-events:auto;
+  max-height:calc(100vh - 80px - var(--kb-foot)); max-height:calc(100dvh - 80px - var(--kb-foot) - var(--kb-keys));
+  opacity:0; visibility:hidden; transform:translateY(32px) scale(.96); transform-origin:50% 100%;
+  transition:opacity var(--mid) var(--ease), transform var(--kb-move) var(--ease), visibility 0s var(--kb-move); }
+.kb-sheet.on{ opacity:1; visibility:visible; transform:none; transition-delay:0s; }
+.kb-scroll{ overflow-y:auto; overscroll-behavior:contain; padding:12px; min-height:0; scrollbar-width:none; }
+.kb-scroll::-webkit-scrollbar{ display:none; }
+.kb-scroll.more{ -webkit-mask-image:linear-gradient(to top, transparent, #000 56px); mask-image:linear-gradient(to top, transparent, #000 56px); }
+.kb-g + .kb-g{ margin-top:12px; } .kb-g.two + .kb-g.two{ margin-top:8px; }
+.kb-gl{ font-size:12px; font-weight:500; line-height:16px; color:#b6b6be; padding:0 12px 4px; }
+.kb-rows{ border-radius:16px; overflow:hidden; background:rgba(255,255,255,.06); }
+.kb-row{ position:relative; display:flex; align-items:center; gap:12px; min-height:46px; padding:0 12px; font-size:15px; font-weight:500; transition:background var(--fast); }
+.kb-row .kb-i{ width:22px; height:22px; color:var(--blue); }
+.kb-row + .kb-row::before{ content:""; position:absolute; left:46px; right:0; top:0; height:1px; background:var(--line); }
+.kb-row:hover, .kb-row:active{ background:rgba(255,255,255,.06); }
+.kb-row:is([aria-current], .here){ background:var(--royal); } .kb-row:is([aria-current], .here) :is(.kb-i, small){ color:var(--on-royal); }
+.kb-row small{ font-size:12px; font-weight:500; color:#b6b6be; } .kb-row span small{ display:block; }
+#kreeper-bar .kb-row:focus-visible{ outline-offset:-2px !important; border-radius:16px; }
+/* the team menu hangs from its chip in the masthead */
+#kb-sheet-me{ position:fixed; z-index:1000; left:auto; right:16px; top:68px; bottom:auto; width:min(340px, calc(100% - 24px)); max-height:calc(100dvh - 84px);
+  transform:translateY(-16px) scale(.96); transform-origin:100% 0; }
+#kb-sheet-me.on{ transform:none; }
+#kb-sheet-me .kb-row{ justify-content:space-between; min-height:44px; } #kb-sheet-me .kb-row + .kb-row::before{ left:12px; }
+#kb-sheet-me small{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #kb-sheet-me .kb-row span{ flex:none; }
+/* search */
+.kb-find{ flex:none; display:flex; align-items:center; gap:8px; height:44px; margin:12px 12px 0; padding:0 12px; border-radius:22px; background:var(--kb-soft); cursor:text; }
+.kb-find:focus-within{ outline:2px solid var(--ink); outline-offset:-2px; }
+.kb-find .kb-i{ width:20px; height:20px; color:#b6b6be; }
+.kb-find input{ flex:1; min-width:0; height:100%; border:0; padding:0; background:none; outline:none !important; font-size:16px; -webkit-appearance:none; appearance:none; }
+#kreeper-bar input::-webkit-search-cancel-button{ -webkit-appearance:none; appearance:none; width:20px; height:20px; border-radius:50%; background:rgba(255,255,255,.16)
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' stroke='white' stroke-width='1.7' stroke-linecap='round'%3E%3Cpath d='M7 7l6 6M13 7l-6 6'/%3E%3C/svg%3E"); cursor:pointer; }
+.kb-find input::placeholder{ color:#b6b6be; opacity:1; }
+.kb-g.two .kb-rows{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); }
+.kb-g.two .kb-row{ gap:8px; min-height:44px; padding:0 4px 0 10px; font-size:14px; white-space:nowrap; } .kb-g.two .kb-row::before{ display:none; }
+.kb-g.mgrs .kb-row{ min-height:52px; }
+.kb-none{ margin:0; padding:12px; font-size:14px; color:#b6b6be; }
 span.mechip{ cursor:pointer; user-select:none; }
 .ico{ width:16px; height:16px; flex:none; display:block; }
-.bb-pop-item.leaf-active{ background:var(--royal); }
-.bb-pop-item.leaf-active .sub{ color:var(--on-royal); }
-/* on a phone the bar is docked: full width, solid, nothing showing under it */
-@media (max-width:640px){
-  .bottom-bar-wrap{ bottom:0; }
-  .bottom-bar{ flex:1; border-width:1px 0 0; border-radius:0; box-shadow:none; padding:4px 8px max(4px, env(safe-area-inset-bottom)); }
-  .navlink{ flex:1; padding:0 8px; }
-  .bb-pop{ bottom:calc(60px + env(safe-area-inset-bottom)); padding:8px; max-height:calc(100dvh - 72px); }
-  .bb-pop-groups{ columns:1; } .bb-pop-group{ padding-bottom:4px; }
-  .bb-pop.bb-pop-me{ top:64px; right:12px; }
-}
+
+/* the frames that carry the bar's script take no space */
+[data-testid="stElementContainer"]:has(> iframe[srcdoc*="P.__kb"]), [data-testid="stElementContainer"]:has(> * > iframe[srcdoc*="P.__kb"]){ position:absolute; height:0; overflow:hidden; }
+/* changing page in place: what's left of the old page goes at once */
+:root.kb-going [data-testid="stElementContainer"][data-stale="true"]:not(:has(.masthead)){ visibility:hidden; }
+
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){ :root{ --kb-mat:var(--panel2); --kb-mat-sheet:var(--panel2); } }
+@media (prefers-reduced-transparency:reduce){ :root{ --kb-mat:var(--panel2); --kb-mat-sheet:var(--panel2); --kb-blur:none; } }
+@media (prefers-reduced-motion:reduce){ #kreeper-bar, #kreeper-bar *{ transition:none !important; animation:none !important; } }
+@media (max-width:640px){ #kb-sheet-me{ right:12px; } }
 
 /* ---------------- mobile ---------------- */
 @media (max-width: 640px){
-
-  [data-testid="stAppViewContainer"] .block-container{ padding-bottom:108px !important; }
 
   /* Same selector as the desktop rule, so this one actually wins. As plain
      .block-container it lost on specificity and phones kept the 48px desktop

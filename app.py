@@ -12,6 +12,7 @@ import json
 import math
 import random
 import re
+import time
 
 import pandas as pd
 import streamlit as st
@@ -55,7 +56,7 @@ def _fresh_kreeper() -> None:
 
 _fresh_kreeper()
 
-from kreeper import (config, nextyear, draftboard, engine, faab, gameday, history, lottery, phase,
+from kreeper import (config, nextyear, draftboard, engine, faab, gameday, history, lottery, nav, phase,
                      playoffs, playoffs_view,
                      playoff_home, season, sleeper, stakes, storage, theme, tradeblock)
 from kreeper.adp import consensus as adp_consensus
@@ -1117,7 +1118,7 @@ def _me():
     """The manager this device belongs to, or None.
 
     Carried in the URL as `me=<owner_id>`. The browser remembers it in
-    localStorage and the nav script (render_bottom_bar) puts it back on every
+    localStorage and the nav script (static/nav.js) puts it back on every
     in-app link, and on a bare URL or bookmark reloads once with it added. A
     cookie would be simpler but Streamlit Cloud's proxy doesn't pass app
     cookies through to st.context — it worked locally and forgot the team on
@@ -1558,6 +1559,7 @@ def _render_around_league(cur: int, me=None) -> None:
     """Every game this week, biggest stakes first: live score, a meter for how
     much it moves the league's playoff odds, and who `me` should root for."""
     ctx = get_week_ctx(cur)
+    _remember_week(ctx)
     pairs = _pairs(ctx, me)
     if not pairs:
         return
@@ -2060,6 +2062,7 @@ def render_live() -> None:
     @st.fragment(run_every=every)
     def _body():
         ctx = get_week_ctx(cur)
+        _remember_week(ctx)
         from zoneinfo import ZoneInfo
         now = dt.datetime.now(ZoneInfo("America/New_York"))
         st.caption(f"Updated {now:%-I:%M:%S %p} ET · "
@@ -2115,6 +2118,7 @@ def render_live() -> None:
                        "so the win % is for the whole game.")
         if not me:
             st.caption("Pick your team (masthead, top right) to see your matchup slot by slot.")
+        render_now_playing()   # so the bar's score moves with each refresh
 
     _body()
 
@@ -2133,6 +2137,7 @@ def render_matchup() -> None:
              playoff_home.playoff_window(LEAGUE["sleeper_league_id"])[1])
     adv = _advice(me, aw)
     ctx = get_week_ctx(aw)
+    _remember_week(ctx)
     pair = next((ab for ab in _pairs(ctx, me) if ab[0]["owner"] == me), None)
     if not adv or not pair:
         st.info(f"No matchup for you in Week {aw}.")
@@ -3316,6 +3321,9 @@ def _render_playoff_home(me) -> bool:
         if not state or not state.get("games"):
             return False
         cx = _po_ctx(state, me)
+        if cur == _play_week():
+            _remember_games(nav.bracket_games(cur, playoff_home.week_games(state, cur), _PO_LABEL,
+                                              live=gameday.any_live(gameday.load_week(SEASON, cur))))
         hero = _po_hero_html(cx, cur)
         faces = _po_face_css(state["seed_of"])
         my = _po_my_card(cx)
@@ -3595,7 +3603,7 @@ def render_managers() -> None:
         note = (f"{titles}-time champion" if titles else
                 f"{seasons_in} season{'s' if seasons_in != 1 else ''} in the league")
         cards.append(
-            f'<div class="mcard{" me" if o == me else ""}" tabindex="0" role="button" aria-label="Flip {_team_of(o)}">'
+            f'<div class="mcard{" me" if o == me else ""}" data-mgr="{o}" tabindex="0" role="button" aria-label="Flip {_team_of(o)}">'
             f'<div class="mc-in"><div class="mc-f"><em class="mc-rk">#{r["rank"]}</em>{front_img}'
             f'<div class="mc-ft"><b>{_team_of(o)}</b><small>{_team_name(o)} &middot; {r["wins"]}&#8288;&ndash;&#8288;{r["losses"]}</small></div></div>'
             f'<div class="mc-b"><b class="mc-h">{_team_of(o)}</b>'
@@ -6089,12 +6097,147 @@ def render_superlatives() -> None:
     st.markdown('<div class="kcards">' + "".join(cards) + "</div>", unsafe_allow_html=True)
 
 
-# ---------------------------------------------------------------- sidebar + nav
 # ----------------------------------------------------------------- navigation
+# Each section's pages by group, from the one list the bottom bar also uses.
+PRESEASON_LEAVES = nav.leaves(SEASON, "preseason")
+INSEASON_LEAVES = nav.leaves(SEASON, "inseason")
+# Pages that were folded into another one. Old links (shared in the group
+# chat, bookmarked) land on the page that now holds that content.
+LEAF_ALIASES = {
+    "preseason": {("keepers", "needs"): ("keepers", "landscape"),
+                  ("draft", "capital"): ("draft", "board"),
+                  ("players", "trends"): ("players", "adp")},
+    "inseason": {("week", "lineup"): ("week", "matchup"),
+                 ("trades", "market"): ("trades", "recent"),
+                 ("league", "power"): ("league", "standings"),
+                 ("league", "odds"): ("league", "standings"),
+                 ("league", "votes"): ("league", "rules"),
+                 ("league", "superlatives"): ("history", "record"),
+                 ("history", "hitrate"): ("history", "record")},
+}
+
+
+def _resolve_leaf(section: str, leaves_by_group: dict, default_g: str):
+    """(group, leaf) for the current URL, following LEAF_ALIASES and writing
+    the canonical pair back so the nav highlights the right item."""
+    g = st.query_params.get("g", default_g)
+    t = st.query_params.get("t", "")
+    if (g, t) in LEAF_ALIASES.get(section, {}):
+        g, t = LEAF_ALIASES[section][(g, t)]
+        st.query_params["g"], st.query_params["t"] = g, t
+    if g not in leaves_by_group:
+        g = default_g
+    if t not in dict(leaves_by_group[g]):
+        t = leaves_by_group[g][0][0]
+    return g, t
+
+
+def _stack(*renders) -> None:
+    """One page made of several former pages, in order."""
+    for fn in renders:
+        fn()
+
+
+# This page's own spot in the bar. Resolved before anything is drawn, so an old
+# link lights the right tab from the start.
+if page in ("preseason", "inseason"):
+    G, T = (_resolve_leaf("preseason", PRESEASON_LEAVES, "keepers") if page == "preseason"
+            else _resolve_leaf("inseason", INSEASON_LEAVES, "week"))
+    PAGE_KEY = f"{page}/{G}/{T}"
+else:
+    PAGE_KEY = "home"
+
+
+_MOTION_JS = r"""
+(function(){
+  if (document.__kreeperMotion) return;
+  document.__kreeperMotion = true;
+  // manager cards flip on tap / Enter / Space
+  document.addEventListener('click', function(e){
+    var c = e.target.closest && e.target.closest('.mcard');
+    if (c) c.classList.toggle('on');
+  });
+  document.addEventListener('keydown', function(e){
+    var c = e.target.closest && e.target.closest('.mcard');
+    if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); c.classList.toggle('on'); }
+  });
+})();
+"""
+
+
+def render_bottom_bar() -> None:
+    """The site's only nav (kreeper/nav.py). Drawn before the page so it's
+    there while a slow page works, and again only when the page, team or
+    phase changes.
+
+    st.markdown strips <script>, so this is a components.html frame: same
+    origin, it reaches the app's document as window.parent and puts the bar
+    THERE, where position:fixed means the real viewport. Community Cloud's own
+    badge lives one level further out, in Cloud's wrapper page, so hiding it
+    needs window.top. The frame is sandboxed without allow-top-navigation, so
+    everything that navigates runs through P.eval in the page's realm."""
+    cfg = nav.config(_current_phase(), SEASON,
+                     [(o, m["name"], m.get("team") or "") for o, m in MANAGERS.items()], PAGE_KEY, _me())
+    components.html(
+        "<script>(function(){"
+        "try { const topDoc = window.top.document;"
+        "if (!topDoc.getElementById('kreeper-hide-cloud-chrome')) {"
+        "  const s = topDoc.createElement('style');"
+        "  s.id = 'kreeper-hide-cloud-chrome';"
+        "  s.textContent = '[class*=\"viewerBadge\"], [class*=\"profileContainer\"], "
+        "[class*=\"profilePreview\"], [data-testid=\"manage-app-button\"], "
+        "a[href=\"https://streamlit.io/cloud\"], a[href*=\"share.streamlit.io\"]"
+        "{ display:none !important; }';"
+        "  topDoc.head.appendChild(s);"
+        "} } catch (e) {}"
+        + nav.script(cfg) + f"P.eval({json.dumps(_MOTION_JS)});"
+        "})();</script>",
+        height=0,
+    )
+
+
+# ---- your game, in the slim bar over the tabs (nav.NOW_PLAYING takes it off).
+# Home, Live and Matchup already work out the week; they leave it here and
+# every other page reads it, so the bar never costs a call to Sleeper.
+@st.cache_resource(show_spinner=False)
+def _now_games() -> dict:
+    return {}
+
+
+def _remember_games(games: dict) -> None:
+    now = time.time()
+    _now_games().update({o: {**g, "at": now} for o, g in games.items()})
+
+
+def _remember_week(ctx: dict) -> None:
+    """Every team's game out of a get_week_ctx, if it's the week being played."""
+    if not nav.NOW_PLAYING or ctx["week"] != _play_week():
+        return
+    if ctx["bracket"]:
+        _remember_games(nav.bracket_games(ctx["week"], ctx["bracket"].values(), _PO_LABEL, live=ctx["live"]))
+        return
+    _remember_games(nav.week_games(
+        ctx["week"], [(a["owner"], _outlook(ctx, a), b["owner"], _outlook(ctx, b)) for a, b in _pairs(ctx)],
+        started=_week_started(ctx), live=ctx["live"], done=gameday.week_complete(ctx["games"])))
+
+
+def render_now_playing() -> None:
+    if not nav.NOW_PLAYING:
+        return
+    me, view = _me(), None
+    if me and _current_phase() == "in_season":
+        view = nav.now_view(_now_games().get(me), _play_week())
+    if view:
+        view["faces"] = _mgr_face(me) + _mgr_face(view["opp"])
+        view["name"] = _first(view["opp"])
+    components.html(f"<script>(function(){{{nav.now_script(view)}}})();</script>", height=0)
+
+
+render_bottom_bar()
+
 # Masthead on every page: a full-bleed royal band carrying the wordmark and
 # the season/phase line. Replaces both the old inset logo bar AND the sidebar —
-# the section links live in the fixed bottom bar (render_bottom_bar, called at
-# the end of the script so it always paints last / on top).
+# the section links live in the fixed bottom bar (render_bottom_bar).
 def _masthead_right(current: str) -> str:
     """Right-hand side of the masthead. In-season: the season line ("2026 ·
     Week 4 of 13", "2026 · Playoffs · Week 16 of 17") and the
@@ -6103,9 +6246,9 @@ def _masthead_right(current: str) -> str:
     if current == "in_season":
         line = playoff_home.week_line(LEAGUE["sleeper_league_id"]) or "Kickoff"
         me = _me()
-        chip = (f'<span class="mechip" role="button" tabindex="0" data-toggle="bb-pop-me">{_mgr_face(me, "mchip")}'
+        chip = (f'<span class="mechip" role="button" tabindex="0" data-toggle="kb-sheet-me" aria-expanded="false">{_mgr_face(me, "mchip")}'
                 f'{_team_of(me)} {theme.icon("chevron")}</span>' if me else
-                f'<span class="mechip" role="button" tabindex="0" data-toggle="bb-pop-me">Pick your team {theme.icon("chevron")}</span>')
+                f'<span class="mechip" role="button" tabindex="0" data-toggle="kb-sheet-me" aria-expanded="false">Pick your team {theme.icon("chevron")}</span>')
         return f'<div class="mh-right"><div class="mh-meta">{SEASON} &middot; {line}</div>{chip}</div>'
     return _topbar_chip_html(current)
 
@@ -6152,75 +6295,18 @@ def render_refresh_control() -> None:
         st.cache_data.clear()
         st.rerun()
 
-# Sub-tab trees for the three sections that have them — plain (key, label)
-# lists that drive the bottom-bar popover (render_bottom_bar), the sole nav
-# now that on-page tab rows have been removed in favor of it.
-PRESEASON_GROUPS = [("keepers", "Keepers"), ("draft", "Draft"), ("players", "Players")]
-PRESEASON_LEAVES = {
-    "keepers": [("setkeepers", "Set My Keepers"), ("landscape", "Keeper Landscape")],
-    "draft": [("board", "Draft Board"), ("projected", "Projected Draft")],
-    "players": [("adp", "ADP & Rookies")],
-}
-INSEASON_GROUPS = [("week", "This Week"), ("trades", "Trades"), ("league", "League"), ("history", "History")]
-INSEASON_LEAVES = {
-    "week": [("live", "Live"), ("matchup", "Matchup"), ("keepers", f"{SEASON + 1} Keepers")],
-    "trades": [("recent", "Trades"), ("block", "Trade Block"), ("analyzer", "Trade Analyzer")],
-    "league": [("standings", "Standings"), ("managers", "Managers"), ("playoffs", "Playoffs"),
-               ("faab", "FAAB pot"), ("lottery", "Draft-Order Lottery"),
-               ("rules", "Rules & Votes")],
-    "history": [("record", "Record Book")],
-}
-# Pages that were folded into another one. Old links (shared in the group
-# chat, bookmarked) land on the page that now holds that content.
-LEAF_ALIASES = {
-    "preseason": {("keepers", "needs"): ("keepers", "landscape"),
-                  ("draft", "capital"): ("draft", "board"),
-                  ("players", "trends"): ("players", "adp")},
-    "inseason": {("week", "lineup"): ("week", "matchup"),
-                 ("trades", "market"): ("trades", "recent"),
-                 ("league", "power"): ("league", "standings"),
-                 ("league", "odds"): ("league", "standings"),
-                 ("league", "votes"): ("league", "rules"),
-                 ("league", "superlatives"): ("history", "record"),
-                 ("history", "hitrate"): ("history", "record")},
-}
-
-
-def _resolve_leaf(section: str, leaves_by_group: dict, default_g: str):
-    """(group, leaf) for the current URL, following LEAF_ALIASES and writing
-    the canonical pair back so the nav highlights the right item."""
-    g = st.query_params.get("g", default_g)
-    t = st.query_params.get("t", "")
-    if (g, t) in LEAF_ALIASES.get(section, {}):
-        g, t = LEAF_ALIASES[section][(g, t)]
-        st.query_params["g"], st.query_params["t"] = g, t
-    if g not in leaves_by_group:
-        g = default_g
-    if t not in dict(leaves_by_group[g]):
-        t = leaves_by_group[g][0][0]
-    return g, t
-
-
-def _stack(*renders) -> None:
-    """One page made of several former pages, in order."""
-    for fn in renders:
-        fn()
-
-
 if page == "home":
     render_home()
 elif page == "preseason":
-    g, t = _resolve_leaf("preseason", PRESEASON_LEAVES, "keepers")
     {("keepers", "setkeepers"): render_my_keepers,
      ("keepers", "landscape"): lambda: _stack(render_keeper_landscape, render_roster_needs),
      ("draft", "board"): lambda: _stack(render_draft_board, render_draft_capital),
      ("draft", "projected"): render_mock_draft,
      ("players", "adp"): lambda: _stack(render_rookies, render_adp, render_adp_trends),
-     }[(g, t)]()
+     }[(G, T)]()
 elif page == "pick":
     render_team_picker()
 elif page == "inseason":
-    g, t = _resolve_leaf("inseason", INSEASON_LEAVES, "week")
     {("week", "live"): render_live,
      ("week", "matchup"): render_matchup,
      ("week", "keepers"): render_keeper_outlook,
@@ -6234,185 +6320,6 @@ elif page == "inseason":
      ("league", "lottery"): render_lottery,
      ("league", "rules"): lambda: _stack(render_rules, render_votes),
      ("history", "record"): lambda: _stack(render_record_book, render_superlatives, render_keeper_hitrate),
-     }[(g, t)]()
+     }[(G, T)]()
 
-def _group_popover_html(pop_id: str, section_label: str, groups: list,
-                         leaves_by_group: dict, page_key: str) -> str:
-    """A flat sheet for one bottom-bar section — every leaf across every
-    group listed at once under a group label, so picking any sub-page is
-    always one tap (no drill-down into a group first, no back step).
-    Shared by Pre-Season and In-Season, the two sections with groups."""
-    cur_g = st.query_params.get("g", "")
-    cur_t = st.query_params.get("t", "")
-
-    def leaf_link(gk, k, label):
-        active = " leaf-active" if page == page_key and cur_g == gk and cur_t == k else ""
-        return (f'<a class="bb-pop-item{active}" href="?p={page_key}&g={gk}&t={k}" target="_self">'
-                f'<span class="lbl">{label}</span></a>')
-
-    body = "".join(
-        f'<div class="bb-pop-group"><div class="bb-pop-label">{glabel}</div>'
-        + "".join(leaf_link(gk, k, label) for k, label in leaves_by_group[gk]) + "</div>"
-        for gk, glabel in groups
-    )
-    return (
-        f'<div class="bb-pop" id="bb-pop-{pop_id}" role="group" aria-label="{section_label}">'
-        f'<div class="bb-pop-groups">{body}</div></div>'
-    )
-
-
-def _me_popover_html() -> str:
-    """The masthead team dropdown: every team, each a link to THIS page with
-    that team as `me`."""
-    me = _me()
-    items = "".join(
-        f'<a class="bb-pop-item{" leaf-active" if o == me else ""}" href="{_href_with(me=o)}" target="_self">'
-        f'<span class="lbl">{m["name"]}</span><span class="sub">{m.get("team") or ""}</span></a>'
-        for o, m in MANAGERS.items())
-    return ('<div class="bb-pop bb-pop-me" id="bb-pop-me" role="group" aria-label="Your team">'
-            '<div class="bb-pop-label">Whose phone is this?</div>' + items + "</div>")
-
-
-# Installed once per page load, in the PAGE's own JS realm (window.parent.eval),
-# not the components iframe's: Streamlit rebuilds both the iframe and the
-# masthead on reruns, so per-element listeners bound from the iframe go stale
-# or die with it. One delegated capture-phase handler covers every case:
-#   - [data-toggle] opens/closes a sheet (bottom bar sections, the team chip)
-#   - the scrim closes them
-#   - any in-app link ("?p=...") gets the remembered team appended, so the
-#     choice survives every page change.
-_NAV_HANDLER_JS = r"""
-(function(){
-  if (document.__kreeperNav) return;
-  document.__kreeperNav = true;
-  var KEY = 'kreeper_me';
-  function closeAll(){
-    document.querySelectorAll('.bb-pop').forEach(function(p){ p.classList.remove('on'); });
-    document.querySelectorAll('[data-toggle]').forEach(function(t){ t.setAttribute('aria-expanded', 'false'); });
-    var sc = document.getElementById('bb-scrim'); if (sc) sc.classList.remove('on');
-  }
-  document.addEventListener('click', function(e){
-    var tg = e.target.closest('[data-toggle]');
-    if (tg) {
-      e.preventDefault(); e.stopPropagation();
-      var pop = document.getElementById(tg.getAttribute('data-toggle'));
-      var was = pop && pop.classList.contains('on');
-      closeAll();
-      if (pop && !was) { pop.classList.add('on'); tg.setAttribute('aria-expanded', 'true'); var sc = document.getElementById('bb-scrim'); if (sc) sc.classList.add('on'); }
-      return;
-    }
-    if (e.target.id === 'bb-scrim') { closeAll(); return; }
-    var a = e.target.closest('a[href]');
-    if (!a) return;
-    var h = a.getAttribute('href') || '';
-    if (h.charAt(0) !== '?') return;
-    var u = new URLSearchParams(h.slice(1));
-    if (u.get('me')) { try { localStorage.setItem(KEY, u.get('me')); } catch(_) {} return; }
-    var m = null; try { m = localStorage.getItem(KEY); } catch(_) {}
-    if (m) { u.set('me', m); a.setAttribute('href', '?' + u.toString()); }
-  }, true);
-  // keyboard: Escape closes a sheet and returns to what opened it; Tab (or an
-  // arrow) from an open toggle goes into its sheet, which sits elsewhere in the
-  // page; Enter and Space work the team chip, a <span> Streamlit lets through
-  document.addEventListener('keydown', function(e){
-    var open = document.querySelector('.bb-pop.on');
-    var tg = e.target.closest && e.target.closest('[data-toggle]');
-    if (e.key === 'Escape' && open) {
-      closeAll();
-      var back = document.querySelector('[data-toggle="' + open.id + '"]'); if (back) back.focus();
-    } else if (open && tg && tg.getAttribute('data-toggle') === open.id && !e.shiftKey &&
-               (e.key === 'Tab' || e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
-      var first = open.querySelector('a'); if (first) { e.preventDefault(); first.focus(); }
-    } else if (tg && tg.tagName !== 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) {
-      e.preventDefault(); tg.click();
-    }
-  }, true);
-})();
-"""
-
-
-_MOTION_JS = r"""
-(function(){
-  if (document.__kreeperMotion) return;
-  document.__kreeperMotion = true;
-  // manager cards flip on tap / Enter / Space
-  document.addEventListener('click', function(e){
-    var c = e.target.closest && e.target.closest('.mcard');
-    if (c) c.classList.toggle('on');
-  });
-  document.addEventListener('keydown', function(e){
-    var c = e.target.closest && e.target.closest('.mcard');
-    if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); c.classList.toggle('on'); }
-  });
-})();
-"""
-
-
-def render_bottom_bar() -> None:
-    """Fixed floating pill bar — the site's only nav. Home is a plain link;
-    Pre-Season / In-Season pop a sheet above the bar so you can jump
-    straight to a leaf sub-page instead of landing at the section root.
-    Also carries the masthead's team dropdown and remembers the team."""
-    ps_pop = _group_popover_html("preseason", "Pre-Season", PRESEASON_GROUPS, PRESEASON_LEAVES, "preseason")
-    is_pop = _group_popover_html("inseason", "In-Season", INSEASON_GROUPS, INSEASON_LEAVES, "inseason")
-
-    active = lambda k: " active" if page == k else ""
-    bar_html = (
-        '<div class="bb-scrim" id="bb-scrim"></div>'
-        + ps_pop + is_pop + _me_popover_html() +
-        '<div class="bottom-bar-wrap"><div class="bottom-bar">'
-        f'<a class="navlink{active("home")}" href="?p=home" target="_self">Home</a>'
-        f'<button type="button" class="navlink{active("preseason")}" aria-expanded="false" '
-        'data-toggle="bb-pop-preseason">Pre-season</button>'
-        f'<button type="button" class="navlink{active("inseason")}" aria-expanded="false" '
-        'data-toggle="bb-pop-inseason">In-season</button>'
-        '</div></div>'
-    )
-    # st.markdown silently strips <script> tags, so this can't live there.
-    # components.html runs real JS in a same-origin iframe, which reaches the
-    # app's document as window.parent.document: the bar is injected THERE
-    # (its CSS lives in the app document, and position:fixed then anchors to
-    # the real viewport). Community Cloud's own badge lives one level further
-    # out, in Cloud's wrapper page, so hiding it needs window.top.
-    #
-    # Team memory: a URL `me` is saved to localStorage; a bare URL with a
-    # saved team reloads once with it (that's a fresh visit, so the server
-    # can't know the team any other way — see _me for why not a cookie). The
-    # reload runs through P.eval: this iframe is sandboxed without
-    # allow-top-navigation, so it may not navigate its parent itself.
-    valid = json.dumps(list(MANAGERS))
-    components.html(
-        "<script>(function(){"
-        "const P = window.parent, doc = P.document, topDoc = window.top.document;"
-        f"const VALID = {valid};"
-        "try {"
-        "  const q = new URLSearchParams(P.location.search);"
-        "  const me = q.get('me');"
-        "  if (me && VALID.includes(me)) { P.localStorage.setItem('kreeper_me', me); }"
-        "  else { const saved = P.localStorage.getItem('kreeper_me');"
-        "    if (saved && VALID.includes(saved)) { q.set('me', saved);"
-        "      P.eval('location.replace(' + JSON.stringify(P.location.pathname + '?' + q.toString()) + ')');"
-        "      return; } }"
-        "} catch (e) {}"
-        "if (!topDoc.getElementById('kreeper-hide-cloud-chrome')) {"
-        "  const s = topDoc.createElement('style');"
-        "  s.id = 'kreeper-hide-cloud-chrome';"
-        "  s.textContent = '[class*=\"viewerBadge\"], [class*=\"profileContainer\"], "
-        "[class*=\"profilePreview\"], [data-testid=\"manage-app-button\"], "
-        "a[href=\"https://streamlit.io/cloud\"], a[href*=\"share.streamlit.io\"]"
-        "{ display:none !important; }';"
-        "  topDoc.head.appendChild(s);"
-        "}"
-        "const old = doc.getElementById('kreeper-bottom-bar-root');"
-        "if (old) old.remove();"
-        "const root = doc.createElement('div');"
-        "root.id = 'kreeper-bottom-bar-root';"
-        f"root.innerHTML = {json.dumps(bar_html)};"
-        "doc.body.appendChild(root);"
-        f"P.eval({json.dumps(_NAV_HANDLER_JS)});"
-        f"P.eval({json.dumps(_MOTION_JS)});"
-        "})();</script>",
-        height=0,
-    )
-
-render_bottom_bar()
+render_now_playing()
