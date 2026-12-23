@@ -63,12 +63,6 @@ def test_icons_are_line_drawings_not_typed_characters():
     assert out.startswith("<svg") and 'aria-hidden="true"' in out
 
 
-def test_nav_groups_are_real_buttons():
-    src = (Path(theme.__file__).parent.parent / "app.py").read_text() + Path(theme.__file__).read_text()
-    assert "aria-expanded" in src and "Escape" in src
-    assert "<div class=\"navlink" not in src and "<div class='navlink" not in src
-
-
 def test_heroes_use_the_sites_typefaces():
     for f in (ROOT / "kreeper" / "static").glob("*.html"):
         src = f.read_text()

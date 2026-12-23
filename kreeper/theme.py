@@ -399,7 +399,7 @@ table.lb td.pw{ vertical-align:middle; min-width:56px; }
    top. The page scrolls underneath; the column above keeps room at its foot.
    Built by nav.py, driven by static/nav.js. This is the one place on the site
    that uses blur. It lives outside .stApp, so it sets its own type. */
-:root{ --kb-pad:0px; --kb-keys:0px; --kb-edge:rgba(255,255,255,.14); --kb-mat:rgba(24,24,28,.72);
+:root{ --kb-pad:0px; --kb-keys:0px; --kb-edge:rgba(255,255,255,.14); --kb-mat:rgba(24,24,28,.76);
   --kb-mat-sheet:rgba(24,24,28,.86); --kb-soft:rgba(255,255,255,.1); --kb-blur:blur(24px) saturate(1.6); --kb-move:280ms;
   --kb-foot:max(12px, calc(env(safe-area-inset-bottom) - 4px)); }
 :root.kb-has-now{ --kb-pad:60px; }
@@ -419,7 +419,7 @@ table.lb td.pw{ vertical-align:middle; min-width:56px; }
   -webkit-backdrop-filter:var(--kb-blur); backdrop-filter:var(--kb-blur); box-shadow:0 8px 24px rgba(0,0,0,.4); }
 
 /* the tabs, and the highlight that slides between them */
-.kb-tabs{ --i:0; position:absolute; left:0; right:68px; bottom:0; height:60px; padding:3px; border-radius:30px; display:flex; pointer-events:auto;
+.kb-tabs{ --i:0; --n:4; position:absolute; left:0; right:68px; bottom:0; height:60px; padding:3px; border-radius:30px; display:flex; pointer-events:auto;
   transform-origin:0 100%; transition:opacity var(--mid) var(--ease), transform var(--kb-move) var(--ease), visibility 0s; }
 .kb-ind{ position:absolute; left:3px; top:3px; bottom:3px; width:calc((100% - 6px) / var(--n)); border-radius:27px; background:var(--kb-soft);
   transform:translateX(calc(var(--i) * 100%)); transition:transform var(--kb-move) var(--ease), opacity var(--mid); }
@@ -448,9 +448,11 @@ table.lb td.pw{ vertical-align:middle; min-width:56px; }
 
 /* your game */
 .kb-now{ position:absolute; left:0; right:0; bottom:68px; height:52px; padding:0 16px 0 8px; display:flex; align-items:center; justify-content:space-between; gap:8px;
-  border-radius:26px; pointer-events:auto; transition:opacity var(--mid) var(--ease); }
+  border-radius:26px; pointer-events:auto; }
+/* faded piece by piece: opacity on the whole bar would switch its blur off */
+.kb-now > *{ transition:opacity var(--mid) var(--ease); }
 .kb-bar.mini .kb-now{ left:60px; right:60px; bottom:0; }
-#kreeper-bar.open .kb-now{ opacity:0; pointer-events:none; }
+#kreeper-bar.open .kb-now{ pointer-events:none; } #kreeper-bar.open .kb-now > *{ opacity:0; }
 .kb-nbg{ position:absolute; inset:0; border-radius:26px; transform-origin:0 50%; }
 .kb-nl{ position:relative; display:flex; align-items:center; gap:8px; min-width:0; }
 .kb-nf{ display:flex; flex:none; } .kb-nf i.mf.mf{ width:36px; height:36px; border-color:var(--gold); }
@@ -462,6 +464,7 @@ table.lb td.pw{ vertical-align:middle; min-width:56px; }
 .kb-ns b{ font-size:14px; font-weight:600; line-height:18px; } .kb-ns em{ font-style:normal; color:var(--gold); } .kb-ns small.on{ color:var(--teal); }
 .kb-sr{ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .kb-bar.mini .kb-now{ padding:0 14px 0 8px; } .kb-bar.mini .kb-nf i.mf.mf{ width:32px; height:32px; } .kb-bar.mini .kb-nf i.mf + i.mf{ margin-left:-16px; }
+.kb-bar.mini .kb-nt span{ display:none; } .kb-bar.mini .kb-ns b{ font-size:13px; } .kb-bar.mini :is(.kb-now, .kb-nl){ gap:6px; }
 
 /* the sheets: a section's pages, or search, risen from the bar. Closed means
    visibility:hidden, so their links are out of the tab order. */
@@ -514,6 +517,7 @@ span.mechip{ cursor:pointer; user-select:none; }
 @media (prefers-reduced-transparency:reduce){ :root{ --kb-mat:var(--panel2); --kb-mat-sheet:var(--panel2); --kb-blur:none; } }
 @media (prefers-reduced-motion:reduce){ #kreeper-bar, #kreeper-bar *{ transition:none !important; animation:none !important; } }
 @media (max-width:640px){ #kb-sheet-me{ right:12px; } }
+@media (min-width:641px){ .kb-fade{ height:88px; } }
 
 /* ---------------- mobile ---------------- */
 @media (max-width: 640px){

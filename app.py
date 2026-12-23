@@ -1,9 +1,7 @@
 """The Kreeper League — Keeper Hub (Streamlit app).
 
-Pages (sidebar nav):
-  Home            — top-30 keeper-value leaderboard + per-team submitted keepers
-  Set my keepers  — pick your roster's keepers, with live cost + eligibility
-  Consensus ADP   — daily multi-source consensus ADP (all sources averaged)
+Every page is listed in kreeper/nav.py, which also builds the bottom bar that
+reaches them; the routing is at the foot of this file.
 """
 from __future__ import annotations
 
@@ -1646,8 +1644,8 @@ def get_h2h(a: str, b: str, week: int) -> dict:
 
 def _intro(key: str) -> str:
     """" in" the first time `key` renders this session, so an entrance plays
-    once per page load (every nav link is a full load) and not again on a
-    rerun or Live's 30-second refresh."""
+    once per visit and not again on a page change, a rerun or Live's
+    30-second refresh."""
     seen = st.session_state.setdefault("_intros", set())
     if key in seen:
         return ""

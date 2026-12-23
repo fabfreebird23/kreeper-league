@@ -310,5 +310,5 @@ def now_html(v: dict) -> str:
     right = (f'<span class="kb-ns"><b><em>{s[0]}</em>&ndash;{s[1]}</b><small{" class=on" if v["on"] else ""}>{v["tag"]}</small></span>'
              if s else '<span class="kb-ns"><small>Open</small></span>')
     return (f'<i class="kb-nbg"></i><span class="kb-nl"><span class="kb-nf">{v["faces"]}</span>'
-            f'<span class="kb-nt"><b>vs {escape(v["name"])}</b><small>{escape(v["what"])}</small></span></span>{right}'
+            f'<span class="kb-nt"><b><span>vs </span>{escape(v["name"])}</b><small>{escape(v["what"])}</small></span></span>{right}'
             f'<span class="kb-sr">{escape(said)}</span>')
