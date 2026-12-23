@@ -135,6 +135,7 @@ def test_the_daily_workflow_commits_the_history():
     root = Path(__file__).resolve().parent.parent
     added = [ln for ln in (root / ".github/workflows/adp.yml").read_text().splitlines() if "git add" in ln]
     assert "data/adp_history_*.json" in added[0]
+    assert "data/adp_preseason_*.json" in added[0]
 
 
 SITES = ("CBS", "DraftKings", "MFL", "NFFC")
@@ -222,3 +223,61 @@ def test_every_saved_day_names_its_sites():
         assert "nan" not in d["adp"] and set(d["adp"]) <= set(hist["players"]), day
         if "2026-11-09" <= day <= "2026-12-22":  # rebuilt without ESPN and MFL
             assert d["sites"] == ["CBS", "DraftKings", "Drafters", "NFFC", "Underdog"], day
+
+
+def _summer(monkeypatch, state=None):
+    state = state or {"season": "2026", "season_start_date": "2026-09-09"}
+    monkeypatch.setattr(sleeper, "get_nfl_state", lambda: state)
+
+    def run(day, **kw):
+        _run_day(monkeypatch, day, **kw)
+        return consensus.update_preseason(2026, day=day)
+    return run
+
+
+def test_preseason_keeps_the_first_and_last_list_before_kickoff(monkeypatch):
+    run = _summer(monkeypatch)
+    assert not run("2026-05-31")
+    assert run("2026-06-01") and consensus.preseason_movement(2026) == {}
+    assert run("2026-07-04", order=NAMES[::-1])
+    assert run("2026-09-08", order=_swapped())
+    assert not run("2026-09-09", order=NAMES[::-1])  # the season's first day
+    assert not run("2026-12-23", order=NAMES[::-1])
+    mv = consensus.preseason_movement(2026)
+    assert (mv["prior"], mv["latest"]) == ("2026-06-01", "2026-09-08")
+    assert _moved(mv) == {NAMES[0]: -1, NAMES[1]: 1}
+
+
+def test_preseason_passes_over_thin_days_and_an_unknown_kickoff(monkeypatch):
+    run = _summer(monkeypatch)
+    assert not run("2026-06-01", sites=("CBS", "MFL"))
+    assert run("2026-06-02")
+    assert run("2026-09-07")
+    assert not run("2026-09-08", sites=("CBS", "MFL"))
+    assert consensus.preseason_movement(2026)["latest"] == "2026-09-07"
+    assert not _summer(monkeypatch, {"season": "2025", "season_start_date": "2025-09-04"})("2026-09-08")
+
+    def down():
+        raise RuntimeError("no network")
+    monkeypatch.setattr(sleeper, "get_nfl_state", down)
+    assert not consensus.update_preseason(2026, day="2026-09-08")
+
+
+def test_one_sites_wild_swing_is_not_a_preseason_move(monkeypatch):
+    run = _summer(monkeypatch)
+    run("2026-06-01")
+    # MFL alone turns its list upside down
+    real = consensus.collect_rows
+    monkeypatch.setattr(consensus, "collect_rows", lambda s, sc: (
+        [AdpRow(r.source, r.name, r.position, "", 90 - r.adp if r.source == "MFL" else r.adp) for r in real(s, sc)[0]], {}))
+    run("2026-09-08")
+    assert _moved(consensus.adp_movement(2026, 7, today="2026-09-08")) == {}
+    assert _moved(consensus.preseason_movement(2026)) == {}
+
+
+def test_the_2026_preseason(monkeypatch):
+    monkeypatch.setattr(config, "DATA_DIR", ROOT / "data")
+    mv = consensus.preseason_movement(2026)
+    assert (mv["prior"], mv["latest"], mv["dropped"]) == ("2026-06-05", "2026-09-08", ["CBS"])
+    move = {m["name"]: (m["was"], m["now"]) for m in mv["moves"]}
+    assert move["MarShawn Lloyd"] == (235, 90) and move["Josh Jacobs"] == (28, 86)

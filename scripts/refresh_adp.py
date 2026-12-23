@@ -28,6 +28,8 @@ def main() -> int:
     if ok:
         days = consensus.snapshot(season)
         print(f"ADP history snapshot saved ({days} day(s) on record).")
+        if consensus.update_preseason(season):
+            print("Preseason ADP updated.")
     return 0 if ok else 1
 
 

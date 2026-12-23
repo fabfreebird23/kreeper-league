@@ -288,7 +288,7 @@ def _shared(a: dict, b: dict) -> List[str]:
     return [s for s in a["sites"] or [] if s in (b["sites"] or [])]
 
 
-def _compare(old: dict, new: dict, players: dict, middle=statistics.mean, min_sites: int = 1) -> list:
+def _compare(old: dict, new: dict, players: dict, middle=statistics.fmean, min_sites: int = 1) -> list:
     """Every player's rank on two days, both worked out from the same numbers:
     the sites that fed both days and, for each player, those that list him on
     both. So a site (or one site's list) coming or going moves nobody."""
@@ -340,6 +340,65 @@ def adp_movement(season: int | None = None, window_days: int = 7, today: str | N
     return {**none, "latest": latest, "prior": prior, "span": (date(latest) - date(prior)).days,
             "sites": _shared(old, new), "dropped": sorted(set(old["sites"]) ^ set(new["sites"])),
             "moves": _compare(old, new, hist["players"])}
+
+
+def _preseason_path(season: int):
+    return config.DATA_DIR / f"adp_preseason_{season}.json"
+
+
+def _kickoff(season: int) -> str | None:
+    """The date of the season's first game, from Sleeper; None if it can't say."""
+    try:
+        state = sleeper.get_nfl_state() or {}
+    except Exception:  # noqa: BLE001 — a day missed beats failing the daily job
+        return None
+    return state.get("season_start_date") if str(state.get("season")) == str(season) else None
+
+
+def update_preseason(season: int | None = None, day: str | None = None, kickoff: str | None = None,
+                     df: pd.DataFrame | None = None) -> bool:
+    """Keep the first and the newest list of the summer, which the daily
+    history is long past by the time anyone looks back. The first is from June
+    1 on (the rookies have teams by then), the newest stops the day before the
+    season starts. A day with too few sites, or too few of the first list's,
+    is passed over. Returns whether anything was saved."""
+    season = season or config.current_season()
+    day = day or dt.date.today().isoformat()
+    if not f"{season}-06-01" <= day <= f"{season}-09-30":
+        return False
+    kickoff = kickoff or _kickoff(season)
+    if not kickoff or day >= kickoff:
+        return False
+    rec, players = _day_record(load(season) if df is None else df)
+    path = _preseason_path(season)
+    saved = _read_days(path)
+    first = min(saved["days"], default=None)
+    if len(rec["sites"]) < MIN_SHARED_SITES or (
+            first and len(_shared(saved["days"][first], rec)) < MIN_SHARED_SITES):
+        return False
+    saved["days"] = {**({first: saved["days"][first]} if first else {}), day: rec}
+    saved["players"].update(players)
+    _write_days(path, saved)
+    return True
+
+
+def preseason_movement(season: int | None = None) -> dict:
+    """Risers/fallers between the first and last list of the preseason, or {}
+    before there are two. Same shape as adp_movement's.
+
+    Ranked by the middle pick across the shared sites rather than the average:
+    over a whole summer a site can change which drafts it counts (in 2026 NFFC
+    moved every quarterback up 14 on one day, and MFL had one player go from
+    332nd to 129th while the rest left him near 100), and an average passes
+    that on as the player's own move."""
+    season = season or config.current_season()
+    saved = _read_days(_preseason_path(season))
+    if len(saved["days"]) < 2:
+        return {}
+    first, last = min(saved["days"]), max(saved["days"])
+    a, b = saved["days"][first], saved["days"][last]
+    return {"latest": last, "prior": first, "sites": _shared(a, b), "dropped": sorted(set(a["sites"]) ^ set(b["sites"])),
+            "moves": _compare(a, b, saved["players"], statistics.median, MIN_SHARED_SITES)}
 
 
 def adp_lookup(season: int | None = None) -> Dict[str, float]:

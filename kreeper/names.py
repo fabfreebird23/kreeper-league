@@ -23,6 +23,7 @@ _ALIASES = {
     "nicksingleton": "nicholassingleton",
     "bamknight": "zonovanknight",
     "nathancarter": "natecarter",
+    "kennethgainwell": "kennygainwell",
 }
 
 

@@ -7,7 +7,8 @@ For days saved before the history recorded its sites. A day gets a site list
 only if it is proven: either an old list from that day (or a day either side)
 has exactly the ranking that was saved, or that day's list, ranked on only the
 sites today's list has, gives the saved order (how Nov 9 to Dec 22, 2026 were
-rebuilt). Other days stay unknown. Safe to run again.
+rebuilt). Other days stay unknown. The preseason file is rebuilt from the same
+lists. Safe to run again.
 """
 import datetime as dt
 import io
@@ -83,6 +84,14 @@ def main() -> int:
             hist["days"][day] = found
         print(day, found["sites"] if found else "unknown")
     consensus._write_days(path, hist)
+
+    # the summer's first and last lists, as the daily job would have kept them
+    kickoff = consensus._kickoff(season)
+    consensus._preseason_path(season).unlink(missing_ok=True)
+    for day, commit in git_lists:
+        if kickoff and f"{season}-06-01" <= day < kickoff:
+            consensus.update_preseason(season, day, kickoff, read(season, commit))
+    print("preseason", sorted(consensus._read_days(consensus._preseason_path(season))["days"]))
     return 0
 
 

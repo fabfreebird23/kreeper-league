@@ -5167,22 +5167,58 @@ def _no_movement(mv: dict) -> str:
 
 def render_adp_trends() -> None:
     st.markdown(theme.section_head(f'ADP <span class="g">Risers &amp; Fallers</span>', page=True), unsafe_allow_html=True)
-    win = st.selectbox("Window", [7, 14, 30], format_func=lambda d: f"Last {d} days", key="adp_win")
-    mv = adp_consensus.adp_movement(SEASON, window_days=win)
+    recent = {d: adp_consensus.adp_movement(SEASON, window_days=d) for d in (7, 14, 30)}
+    # Only players currently inside the draft pool — deep-waiver churn isn't useful.
+    in_pool = {d: [m for m in mv["moves"] if m["delta"] and m["now"] <= DRAFT_SCOPE_RANK] for d, mv in recent.items()}
+    summer = adp_consensus.preseason_movement(SEASON)
+    # Lead with whichever has something to show: in season the draft sites go quiet.
+    options = list(recent)
+    if summer:
+        options.insert(0 if not any(in_pool.values()) else len(options), "summer")
+    win = st.selectbox("Window", options, key="adp_win",
+                       format_func=lambda d: f"{SEASON} preseason" if d == "summer" else f"Last {d} days")
+
+    if win == "summer":
+        _preseason_moves(summer)
+        mv = recent[30]
+        if not in_pool[30]:
+            why = (_no_movement(mv) if not mv["moves"] else
+                   f"no top-{DRAFT_SCOPE_RANK} player moved from {_day(mv['prior'])} to {_day(mv['latest'])}. "
+                   "Draft sites mostly stop updating their ADP once the season starts.")
+            st.caption(f"Last 30 days: {why}")
+        return
+
+    mv, moves = recent[win], in_pool[win]
     if not mv["moves"]:
         why = _no_movement(mv)
         st.info(why[0].upper() + why[1:])
         return
-    # Only players currently inside the draft pool — deep-waiver churn isn't useful.
-    moves = [m for m in mv["moves"] if abs(m["delta"]) >= 1 and m["now"] <= DRAFT_SCOPE_RANK]
     if not moves:
         st.info(f"No top-{DRAFT_SCOPE_RANK} player moved from {_day(mv['prior'])} to {_day(mv['latest'])}. "
-                "Draft sites mostly stop updating their ADP once the season starts.")
+                f"Draft sites mostly stop updating their ADP once the season starts.{_site_change(mv)}")
         return
     short = (f"Only {mv['span']} day{'s' if mv['span'] != 1 else ''} of history so far. " if mv["span"] < win - 1 else "")
     st.caption(f"{short}Consensus ADP from **{_day(mv['prior'])}** to **{_day(mv['latest'])}**, limited to the "
                f"top {DRAFT_SCOPE_RANK} by current consensus ADP (the realistic draft pool). "
-               "A riser is being drafted earlier.")
+               f"A riser is being drafted earlier.{_site_change(mv)}")
+    _risers_fallers(moves)
+
+
+def _preseason_moves(mv: dict) -> None:
+    """Who moved most between the summer's first and last lists. Either end
+    counts as in the pool: a player who fell out of it is the story."""
+    st.caption(f"From **{_day(mv['prior'])}** to **{_day(mv['latest'])}**, the first list of the summer and the last "
+               f"before the season. Players in the top {DRAFT_SCOPE_RANK} on either date.")
+    moves = [m for m in mv["moves"] if m["delta"] and min(m["was"], m["now"]) <= DRAFT_SCOPE_RANK]
+    if moves:
+        _risers_fallers(moves)
+    else:
+        st.info(f"No top-{DRAFT_SCOPE_RANK} player has moved yet.")
+    st.caption(f"Ranked by each player's middle pick on {_names(mv['sites'])}. He needs "
+               f"{adp_consensus.MIN_SHARED_SITES} of those sites on both dates.{_site_change(mv)}")
+
+
+def _risers_fallers(moves: list) -> None:
     # Split by direction so a faller never lands in the risers column (and vice
     # versa) when there are fewer than 15 of one kind.
     risers = sorted([m for m in moves if m["delta"] > 0], key=lambda x: -x["delta"])[:15]
