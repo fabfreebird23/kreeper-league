@@ -510,8 +510,8 @@ span.mechip{ cursor:pointer; user-select:none; }
 
 /* the frames that carry the bar's script take no space */
 [data-testid="stElementContainer"]:has(> iframe[srcdoc*="P.__kb"]), [data-testid="stElementContainer"]:has(> * > iframe[srcdoc*="P.__kb"]){ position:absolute; height:0; overflow:hidden; }
-/* changing page in place: what's left of the old page goes at once */
-:root.kb-going [data-testid="stElementContainer"][data-stale="true"]:not(:has(.masthead)){ visibility:hidden; }
+/* changing page in place: what's left of the old page steps back until the new one replaces it */
+:root.kb-going [data-testid="stElementContainer"][data-stale="true"]:not(:has(.masthead)){ opacity:.25 !important; pointer-events:none; transition:none !important; }
 
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){ :root{ --kb-mat:var(--panel2); --kb-mat-sheet:var(--panel2); } }
 @media (prefers-reduced-transparency:reduce){ :root{ --kb-mat:var(--panel2); --kb-mat-sheet:var(--panel2); --kb-blur:none; } }
