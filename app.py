@@ -10,6 +10,8 @@ import json
 import math
 import random
 import re
+import sys
+import threading
 import time
 
 import pandas as pd
@@ -34,7 +36,6 @@ def _fresh_kreeper() -> None:
     """
     import hashlib
     import pathlib
-    import sys
     root = pathlib.Path(__file__).resolve().parent / "kreeper"
     h = hashlib.sha1()
     for f in sorted(root.rglob("*.py")):
@@ -52,13 +53,17 @@ def _fresh_kreeper() -> None:
     kreeper._fingerprint = fp
 
 
-_fresh_kreeper()
+# One visitor at a time: two first loads after a deploy used to drop the
+# modules out from under each other (KeyError: 'kreeper'). The lock lives on
+# `sys` because this file runs again, from the top, for everyone.
+with sys.__dict__.setdefault("_kreeper_lock", threading.RLock()):
+    _fresh_kreeper()
 
-from kreeper import (config, nextyear, draftboard, engine, faab, gameday, history, lottery, nav, phase,
-                     playoffs, playoffs_view,
-                     playoff_home, season, sleeper, stakes, storage, theme, tradeblock)
-from kreeper.adp import consensus as adp_consensus
-from kreeper.names import normalize_name
+    from kreeper import (config, nextyear, draftboard, engine, faab, gameday, history, lottery, nav, phase,
+                         playoffs, playoffs_view,
+                         playoff_home, season, sleeper, stakes, storage, theme, tradeblock)
+    from kreeper.adp import consensus as adp_consensus
+    from kreeper.names import normalize_name
 
 st.set_page_config(page_title="The Kreeper League — Keeper Hub", page_icon=None, layout="wide",
                    initial_sidebar_state="collapsed")
