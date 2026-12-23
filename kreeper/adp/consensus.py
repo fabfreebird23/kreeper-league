@@ -31,6 +31,10 @@ PROVIDERS: Dict[str, Callable[[int, str], List[AdpRow]]] = {
 AGGREGATE_SOURCES = {"FantasyPros", "FootballGuys"}
 
 
+def _mean(adps) -> float:
+    return round(sum(adps) / len(adps), 2)
+
+
 def is_junk(adps: List[float]) -> bool:
     """A full list in which fewer than a quarter of the numbers differ says
     nothing about anyone. Out of season ESPN gives everyone 170; on a normal
@@ -148,7 +152,7 @@ def build(season: int | None = None, scoring: str | None = None) -> pd.DataFrame
         all_sources.update(src_avg)
         primary = [v for s, v in src_avg.items() if s not in AGGREGATE_SOURCES]
         pool = primary if primary else list(src_avg.values())
-        consensus = round(sum(pool) / len(pool), 2) if pool else None
+        consensus = _mean(pool) if pool else None
         row = {
             "key": rec["key"],
             "name_key": rec["name_key"],
@@ -162,7 +166,8 @@ def build(season: int | None = None, scoring: str | None = None) -> pd.DataFrame
 
     df = _fill_positions(pd.DataFrame(records))
     if not df.empty:
-        df = df.sort_values("consensus_adp", na_position="last").reset_index(drop=True)
+        # ties go by name key, so the same numbers always give the same ranks
+        df = df.sort_values(["consensus_adp", "name_key"], na_position="last").reset_index(drop=True)
         df["consensus_rank"] = range(1, len(df) + 1)
         df.loc[df["consensus_adp"].isna(), "consensus_rank"] = pd.NA
 
@@ -288,10 +293,11 @@ def _shared(a: dict, b: dict) -> List[str]:
     return [s for s in a["sites"] or [] if s in (b["sites"] or [])]
 
 
-def _compare(old: dict, new: dict, players: dict, middle=statistics.fmean, min_sites: int = 1) -> list:
+def _compare(old: dict, new: dict, players: dict, middle=_mean, min_sites: int = 1) -> list:
     """Every player's rank on two days, both worked out from the same numbers:
     the sites that fed both days and, for each player, those that list him on
-    both. So a site (or one site's list) coming or going moves nobody."""
+    both. So a site (or one site's list) coming or going moves nobody. Ties go
+    by name key, as in build()."""
     shared = _shared(old, new)
     ia, ib = [old["sites"].index(s) for s in shared], [new["sites"].index(s) for s in shared]
     was, now = {}, {}

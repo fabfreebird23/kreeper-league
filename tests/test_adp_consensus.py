@@ -1,6 +1,7 @@
 """Unit tests for the ADP merge (kreeper/adp/consensus.py): one row per player
 however a source spells him, and a position on every row."""
 import json
+import random
 import sys
 from pathlib import Path
 
@@ -281,3 +282,26 @@ def test_the_2026_preseason(monkeypatch):
     assert (mv["prior"], mv["latest"], mv["dropped"]) == ("2026-06-05", "2026-09-08", ["CBS"])
     move = {m["name"]: (m["was"], m["now"]) for m in mv["moves"]}
     assert move["MarShawn Lloyd"] == (235, 90) and move["Josh Jacobs"] == (28, 86)
+
+
+def test_ties_always_rank_the_same_way(monkeypatch):
+    # forty players, tied in fours, arriving in any order
+    rows = [AdpRow(s, n, "RB", "", float(i // 4 + 1)) for i, n in enumerate(NAMES) for s in ("CBS", "MFL", "NFFC")]
+    orders = []
+    for seed in range(5):
+        random.Random(seed).shuffle(rows)
+        df = _build(monkeypatch, rows)
+        orders.append(dict(zip(df["name"], df["consensus_rank"])))
+        consensus.snapshot(2026, day=f"2026-08-0{seed + 1}")
+    assert all(o == orders[0] for o in orders)
+    assert list(orders[0])[:4] == NAMES[:4]  # by name within a tie
+    # and the day comparison puts everyone where the table does, unmoved
+    mv = consensus.adp_movement(2026, 7, today="2026-08-05")
+    assert {m["name"]: m["now"] for m in mv["moves"]} == orders[0]
+    assert _moved(mv) == {}
+
+
+def test_the_new_tie_order_is_not_shown_as_a_move(monkeypatch):
+    monkeypatch.setattr(config, "DATA_DIR", ROOT / "data")
+    for window in (7, 14, 30):
+        assert _moved(consensus.adp_movement(2026, window, today="2026-12-23")) == {}
