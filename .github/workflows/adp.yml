@@ -28,10 +28,11 @@ jobs:
         run: |
           git config user.name "kreeper-bot"
           git config user.email "actions@github.com"
-          git add data/adp_*.csv data/adp_*_meta.json
+          git add data/adp_*.csv data/adp_*_meta.json data/adp_history_*.json
           if git diff --cached --quiet; then
             echo "No ADP changes."
           else
             git commit -m "chore: daily ADP refresh [skip ci]"
+            git pull --rebase
             git push
           fi

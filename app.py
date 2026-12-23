@@ -5078,7 +5078,7 @@ def render_adp() -> None:
                            format_func=lambda d: f"Last {d} days", key="cadp_win")
 
     mv = adp_consensus.adp_movement(SEASON, window_days=win)
-    move_map = {normalize_name(m["name"]): m["delta"] for m in mv.get("moves", [])}
+    move_map = {normalize_name(m["name"]): m["delta"] for m in mv["moves"]}
 
     view = ADP_DF.copy()
     if q:
@@ -5109,16 +5109,16 @@ def render_adp() -> None:
         f'<td class="num">{_move_html(move_map.get(r.name_key))}</td></tr>'
         for r in view.head(n).itertuples()
     )
+    span = f"&nbsp;({mv['span']}d)" if mv["moves"] else ""
     head = (f'<tr><th>Rank</th><th>Player</th><th>Pos</th><th>ADP</th>'
-            f'<th>Move&nbsp;({win}d)</th></tr>')
+            f'<th>Move{span}</th></tr>')
     st.markdown(
         '<div class="neonwrap">'
         '<table class="lb"><thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div>',
         unsafe_allow_html=True,
     )
     more()
-    if not mv.get("moves"):
-        st.caption("ADP movement appears once two daily snapshots exist.")
+    st.caption(f"Move: {_day(mv['prior'])} to {_day(mv['latest'])}." if mv["moves"] else f"Move: {_no_movement(mv)}")
 
 
 def _day(iso: str) -> str:
@@ -5128,16 +5128,26 @@ def _day(iso: str) -> str:
         return str(iso)
 
 
+def _no_movement(mv: dict) -> str:
+    """Why there are no ADP moves to show, in dates."""
+    last = mv.get("latest")
+    if not last:
+        return "not enough history yet. One ranking is saved a day, and it takes two to compare."
+    if mv["stale"]:
+        return f"not enough history yet. The last ranking saved is from {_day(last)}, too old to call recent."
+    return f"not enough history yet. Rankings are saved daily, starting {_day(last)}, and it takes two to compare."
+
+
 def render_adp_trends() -> None:
     st.markdown(theme.section_head(f'ADP <span class="g">Risers &amp; Fallers</span>', page=True), unsafe_allow_html=True)
     win = st.selectbox("Window", [7, 14, 30], format_func=lambda d: f"Last {d} days", key="adp_win")
     mv = adp_consensus.adp_movement(SEASON, window_days=win)
-    if not mv.get("moves"):
-        st.info("Collecting ADP history — risers & fallers show up once there are "
-                "two daily snapshots. A snapshot is saved with each daily ADP refresh, "
-                "so check back tomorrow.")
+    if not mv["moves"]:
+        why = _no_movement(mv)
+        st.info(why[0].upper() + why[1:])
         return
-    st.caption(f"Consensus ADP from **{_day(mv['prior'])}** to **{_day(mv['latest'])}**, limited to the "
+    short = (f"Only {mv['span']} day{'s' if mv['span'] != 1 else ''} of history so far. " if mv["span"] < win - 1 else "")
+    st.caption(f"{short}Consensus ADP from **{_day(mv['prior'])}** to **{_day(mv['latest'])}**, limited to the "
                f"top {DRAFT_SCOPE_RANK} by current consensus ADP (the realistic draft pool). "
                "A riser is being drafted earlier.")
     # Only players currently inside the draft pool — deep-waiver churn isn't useful.

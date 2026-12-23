@@ -66,7 +66,7 @@ def test_movement_reads_old_snapshots_under_todays_names(tmp_path):
                            "kennethwalkeriii": [28, "Kenneth Walker III", "RB"]},
             "2026-07-05": {"kennethwalkeriii": [16, "Kenneth Walker III", "RB"]}}
     (tmp_path / "adp_history_2026.json").write_text(json.dumps(hist))
-    assert consensus.adp_movement(2026)["moves"] == [
+    assert consensus.adp_movement(2026, today="2026-07-05")["moves"] == [
         {"name": "Kenneth Walker III", "pos": "RB", "now": 16, "was": 18, "delta": 2}]
 
 
@@ -83,3 +83,50 @@ def test_espns_flat_out_of_season_adp_is_an_error_not_a_ranking(monkeypatch):
     with pytest.raises(ValueError, match="same ADP"):
         _espn(monkeypatch, [170.0, 170.0, 170.0])
     assert [r.adp for r in _espn(monkeypatch, [1.4, 2.2, 0, 170.0])] == [1.4, 2.2, 170.0]
+
+
+def _history(tmp_path, *days):
+    (tmp_path / "adp_history_2026.json").write_text(json.dumps(
+        {d: {"a": [10 - i, "A", "RB"]} for i, d in enumerate(days)}))
+
+
+def test_movement_never_reaches_outside_its_window(tmp_path):
+    # the June/July gap that was shown as "Last 7 days"
+    _history(tmp_path, "2026-06-10", "2026-06-15", "2026-07-28")
+    mv = consensus.adp_movement(2026, 7, today="2026-07-28")
+    assert (mv["moves"], mv["latest"], mv["stale"]) == ([], "2026-07-28", False)
+
+
+def test_movement_is_empty_when_the_newest_snapshot_is_old(tmp_path):
+    _history(tmp_path, "2026-07-27", "2026-07-28")
+    assert len(consensus.adp_movement(2026, 7, today="2026-07-29")["moves"]) == 1
+    mv = consensus.adp_movement(2026, 7, today="2026-12-22")
+    assert (mv["moves"], mv["latest"], mv["stale"]) == ([], "2026-07-28", True)
+
+
+def test_movement_reports_the_days_it_really_covers(tmp_path):
+    _history(tmp_path, "2026-07-28", "2026-12-20", "2026-12-21", "2026-12-23")
+    mv = consensus.adp_movement(2026, 7, today="2026-12-23")
+    assert (mv["prior"], mv["latest"], mv["span"]) == ("2026-12-20", "2026-12-23", 3)
+    assert consensus.adp_movement(2026, 2, today="2026-12-23")["prior"] == "2026-12-21"
+
+
+def test_movement_with_no_history(tmp_path):
+    assert consensus.adp_movement(2026)["moves"] == []
+    _history(tmp_path)
+    assert consensus.adp_movement(2026)["latest"] is None
+
+
+def test_snapshots_are_capped(tmp_path):
+    pd.DataFrame([{"name": "A", "position": "RB", "consensus_adp": 1.0, "consensus_rank": 1}]).to_csv(
+        tmp_path / "adp_2026.csv", index=False)
+    for i in range(1, 6):
+        n = consensus.snapshot(2026, day=f"2026-12-0{i}", keep_days=3)
+    assert n == 3
+    assert sorted(json.loads((tmp_path / "adp_history_2026.json").read_text())) == ["2026-12-03", "2026-12-04", "2026-12-05"]
+
+
+def test_the_daily_workflow_commits_the_history():
+    root = Path(__file__).resolve().parent.parent
+    added = [ln for ln in (root / ".github/workflows/adp.yml").read_text().splitlines() if "git add" in ln]
+    assert "data/adp_history_*.json" in added[0]

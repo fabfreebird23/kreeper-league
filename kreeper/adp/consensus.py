@@ -177,12 +177,19 @@ def load_meta(season: int | None = None) -> dict:
     return json.loads(path.read_text())
 
 
+# the longest window the site offers is 30 days; a snapshot is about 25 KB
+KEEP_SNAPSHOTS = 45
+# older than this, the newest snapshot is no longer "now"
+STALE_AFTER_DAYS = 3
+
+
 def _history_path(season: int):
     return config.DATA_DIR / f"adp_history_{season}.json"
 
 
-def snapshot(season: int | None = None, day: str | None = None, keep_days: int = 90) -> int:
-    """Append today's consensus ranks to the ADP history (one entry per day).
+def snapshot(season: int | None = None, day: str | None = None, keep_days: int = KEEP_SNAPSHOTS) -> int:
+    """Append today's consensus ranks to the ADP history (one entry per day,
+    the newest `keep_days` entries kept).
     Returns the number of days now stored."""
     season = season or config.current_season()
     df = load(season)
@@ -210,19 +217,31 @@ def snapshot(season: int | None = None, day: str | None = None, keep_days: int =
     return len(hist)
 
 
-def adp_movement(season: int | None = None, window_days: int = 7) -> dict:
-    """Risers/fallers vs the snapshot ~window_days ago. delta>0 = moved up."""
+def adp_movement(season: int | None = None, window_days: int = 7, today: str | None = None) -> dict:
+    """Risers/fallers between the newest snapshot and the oldest one that is at
+    most `window_days` before it. delta>0 = moved up.
+
+    Both ends are real snapshots inside the window, and the newest must be
+    recent (a day or two can be missed), so a caller may say "last N days";
+    `span` is the days they really cover. Otherwise `moves` is empty, and
+    `latest`/`stale` say why."""
     season = season or config.current_season()
+    none = {"latest": None, "prior": None, "span": 0, "stale": False, "moves": []}
     path = _history_path(season)
     if not path.exists():
-        return {"days": [], "moves": []}
+        return none
     hist = json.loads(path.read_text())
     days = sorted(hist)
-    if len(days) < 2:
-        return {"days": days, "moves": []}
+    if not days:
+        return none
     latest = days[-1]
-    cutoff = (dt.date.fromisoformat(latest) - dt.timedelta(days=window_days)).isoformat()
-    prior = next((d for d in days if d >= cutoff and d != latest), days[0])
+    date = dt.date.fromisoformat
+    age = (date(today) if today else dt.date.today()) - date(latest)
+    if age.days > STALE_AFTER_DAYS:
+        return {**none, "latest": latest, "stale": True}
+    prior = next(d for d in days if (date(latest) - date(d)).days <= window_days)
+    if prior == latest:
+        return {**none, "latest": latest}
 
     def canon(day: dict) -> dict:
         """One entry per player under today's name keys (an old snapshot can
@@ -241,7 +260,7 @@ def adp_movement(season: int | None = None, window_days: int = 7) -> dict:
             now_r, was_r = val[0], old[nm][0]
             moves.append({"name": val[1], "pos": val[2], "now": now_r, "was": was_r,
                           "delta": was_r - now_r})
-    return {"latest": latest, "prior": prior, "moves": moves}
+    return {"latest": latest, "prior": prior, "span": (date(latest) - date(prior)).days, "stale": False, "moves": moves}
 
 
 def adp_lookup(season: int | None = None) -> Dict[str, float]:
