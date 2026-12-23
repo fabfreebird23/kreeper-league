@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import statistics
 from typing import Callable, Dict, List
 
 import pandas as pd
@@ -28,6 +29,22 @@ PROVIDERS: Dict[str, Callable[[int, str], List[AdpRow]]] = {
 # Aggregator columns: displayed, but excluded from the consensus mean so we don't
 # double-count platforms that already feed their per-source sub-columns.
 AGGREGATE_SOURCES = {"FantasyPros", "FootballGuys"}
+
+
+def is_junk(adps: List[float]) -> bool:
+    """A full list in which fewer than a quarter of the numbers differ says
+    nothing about anyone. Out of season ESPN gives everyone 170; on a normal
+    day at least two thirds of its numbers are different."""
+    return len(adps) >= 20 and len(set(adps)) < len(adps) / 4
+
+
+def _drop_junk(rows: List[AdpRow]) -> (List[AdpRow], List[str]):
+    """The rows without junk sites, and the names of those sites."""
+    by_site: Dict[str, List[float]] = {}
+    for r in rows:
+        by_site.setdefault(r.source, []).append(r.adp)
+    junk = sorted(s for s, v in by_site.items() if is_junk(v))
+    return [r for r in rows if r.source not in junk], junk
 
 
 def collect_rows(season: int, scoring: str) -> (List[AdpRow], Dict[str, str]):
@@ -98,6 +115,9 @@ def build(season: int | None = None, scoring: str | None = None) -> pd.DataFrame
     season = season or config.current_season()
     scoring = scoring or config.league().get("scoring", "ppr")
     rows, status = collect_rows(season, scoring)
+    rows, junk = _drop_junk(rows)
+    for site in junk:
+        status[site] = "IGNORED: nearly every player has the same ADP"
 
     # Group rows by player name only (positions are reported inconsistently
     # across sources, which would otherwise split one player into two rows).
@@ -177,7 +197,7 @@ def load_meta(season: int | None = None) -> dict:
     return json.loads(path.read_text())
 
 
-# the longest window the site offers is 30 days; a snapshot is about 25 KB
+# the longest window the site offers is 30 days; a snapshot is about 20 KB
 KEEP_SNAPSHOTS = 45
 # older than this, the newest snapshot is no longer "now"
 STALE_AFTER_DAYS = 3
@@ -187,51 +207,123 @@ def _history_path(season: int):
     return config.DATA_DIR / f"adp_history_{season}.json"
 
 
+def _read_days(path) -> dict:
+    """Saved lists: {"players": {key: [name, position]},
+                     "days": {date: {"sites": [...], "adp": {key: [one per site]}}}}.
+    `sites` are the draft sites that fed that day's ranking, and each player has
+    their ADPs in that order (null: not listed there).
+
+    Before Dec 2026 a file was {date: {key: [rank, name, position]}}. Those days
+    load with `sites` None: only the rank is known."""
+    if not path.exists():
+        return {"players": {}, "days": {}}
+    raw = json.loads(path.read_text())
+    if "days" in raw:
+        return raw
+    out: dict = {"players": {}, "days": {}}
+    for day in sorted(raw):
+        out["days"][day] = {"sites": None, "adp": {k: [v[0]] for k, v in raw[day].items()}}
+        out["players"].update({k: [v[1], "" if v[2] == "nan" else v[2]] for k, v in raw[day].items()})
+    return out
+
+
+def _write_days(path, data: dict) -> None:
+    kept = {k for d in data["days"].values() for k in d["adp"]}
+    data["players"] = {k: v for k, v in sorted(data["players"].items()) if k in kept}
+    data["days"] = dict(sorted(data["days"].items()))
+    path.write_text(json.dumps(data, separators=(",", ":")))
+
+
+_NOT_SITES = {"key", "name_key", "name", "position", "consensus_adp", "consensus_rank", "n_sources"} | AGGREGATE_SOURCES
+
+
+def _day_record(df: pd.DataFrame, only: List[str] | None = None) -> (dict, dict):
+    """One ranking as (its saved day, its players), under today's name keys."""
+    sites = sorted(c for c in df.columns if c not in _NOT_SITES and df[c].notna().any() and (only is None or c in only))
+    seen: dict = {}
+    players: dict = {}
+    for r in df.to_dict("records"):
+        vals = [r[s] for s in sites]
+        if all(pd.isna(v) for v in vals):
+            continue
+        k = normalize_name(str(r["name"]))
+        seen.setdefault(k, []).append(vals)
+        pos = r.get("position")
+        players[k] = [str(r["name"]), "" if pd.isna(pos) or pos == "nan" else str(pos)]
+
+    def avg(vals):
+        vals = [v for v in vals if not pd.isna(v)]
+        if not vals:
+            return None
+        v = round(sum(vals) / len(vals), 2)
+        return int(v) if v == int(v) else v
+    return {"sites": sites, "adp": {k: [avg(col) for col in zip(*rows)] for k, rows in seen.items()}}, players
+
+
 def snapshot(season: int | None = None, day: str | None = None, keep_days: int = KEEP_SNAPSHOTS) -> int:
-    """Append today's consensus ranks to the ADP history (one entry per day,
-    the newest `keep_days` entries kept).
+    """Append today's list to the ADP history: which sites fed it and what each
+    said (one entry per day, the newest `keep_days` entries kept).
     Returns the number of days now stored."""
     season = season or config.current_season()
     df = load(season)
     if df.empty:
         return 0
-    if day is None:
-        day = dt.date.today().isoformat()
-    rows = {}
-    for _, r in df.iterrows():
-        rank = r.get("consensus_rank")
-        if pd.isna(rank):
-            continue
-        rows[normalize_name(str(r["name"]))] = [int(rank), str(r["name"]), str(r.get("position", ""))]
     path = _history_path(season)
-    hist = {}
-    if path.exists():
-        try:
-            hist = json.loads(path.read_text())
-        except Exception:  # noqa: BLE001
-            hist = {}
-    hist[day] = rows
-    for old in sorted(hist)[:-keep_days]:
-        hist.pop(old, None)
-    path.write_text(json.dumps(hist))
-    return len(hist)
+    hist = _read_days(path)
+    rec, players = _day_record(df)
+    hist["days"][day or dt.date.today().isoformat()] = rec
+    hist["players"].update(players)
+    for old in sorted(hist["days"])[:-keep_days]:
+        del hist["days"][old]
+    _write_days(path, hist)
+    return len(hist["days"])
+
+
+# fewer sites than this in common is too thin to call a consensus
+MIN_SHARED_SITES = 3
+
+
+def _shared(a: dict, b: dict) -> List[str]:
+    """The sites that fed both days; [] when either day's are unknown."""
+    return [s for s in a["sites"] or [] if s in (b["sites"] or [])]
+
+
+def _compare(old: dict, new: dict, players: dict, middle=statistics.mean, min_sites: int = 1) -> list:
+    """Every player's rank on two days, both worked out from the same numbers:
+    the sites that fed both days and, for each player, those that list him on
+    both. So a site (or one site's list) coming or going moves nobody."""
+    shared = _shared(old, new)
+    ia, ib = [old["sites"].index(s) for s in shared], [new["sites"].index(s) for s in shared]
+    was, now = {}, {}
+    for k, vals in new["adp"].items():
+        if k not in old["adp"]:
+            continue
+        both = [(old["adp"][k][i], vals[j]) for i, j in zip(ia, ib)
+                if old["adp"][k][i] is not None and vals[j] is not None]
+        if len(both) >= min_sites:
+            was[k], now[k] = (middle(side) for side in zip(*both))
+
+    def ranks(adp):
+        return {k: i for i, k in enumerate(sorted(adp, key=lambda k: (adp[k], k)), 1)}
+    r_was, r_now = ranks(was), ranks(now)
+    return [{"name": players[k][0], "pos": players[k][1], "now": r_now[k], "was": r_was[k],
+             "delta": r_was[k] - r_now[k]} for k in r_now]
 
 
 def adp_movement(season: int | None = None, window_days: int = 7, today: str | None = None) -> dict:
     """Risers/fallers between the newest snapshot and the oldest one that is at
-    most `window_days` before it. delta>0 = moved up.
+    most `window_days` before it and shares enough sites. delta>0 = moved up.
 
     Both ends are real snapshots inside the window, and the newest must be
     recent (a day or two can be missed), so a caller may say "last N days";
-    `span` is the days they really cover. Otherwise `moves` is empty, and
-    `latest`/`stale` say why."""
+    `span` is the days they really cover. Both are ranked on `sites`, the ones
+    they share; `dropped` are those only one of them had. Otherwise `moves` is
+    empty, and `latest`/`stale`/`mismatch` say why."""
     season = season or config.current_season()
-    none = {"latest": None, "prior": None, "span": 0, "stale": False, "moves": []}
-    path = _history_path(season)
-    if not path.exists():
-        return none
-    hist = json.loads(path.read_text())
-    days = sorted(hist)
+    none = {"latest": None, "prior": None, "span": 0, "stale": False, "mismatch": False,
+            "sites": [], "dropped": [], "moves": []}
+    hist = _read_days(_history_path(season))
+    days = sorted(hist["days"])
     if not days:
         return none
     latest = days[-1]
@@ -239,28 +331,15 @@ def adp_movement(season: int | None = None, window_days: int = 7, today: str | N
     age = (date(today) if today else dt.date.today()) - date(latest)
     if age.days > STALE_AFTER_DAYS:
         return {**none, "latest": latest, "stale": True}
-    prior = next(d for d in days if (date(latest) - date(d)).days <= window_days)
-    if prior == latest:
-        return {**none, "latest": latest}
-
-    def canon(day: dict) -> dict:
-        """One entry per player under today's name keys (an old snapshot can
-        hold him twice, under two spellings: the better rank is the real one)."""
-        out: dict = {}
-        for rank, name, pos in day.values():
-            k = normalize_name(name)
-            if k not in out or rank < out[k][0]:
-                out[k] = [rank, name, "" if pos == "nan" else pos]
-        return out
-
-    cur, old = canon(hist[latest]), canon(hist[prior])
-    moves = []
-    for nm, val in cur.items():
-        if nm in old:
-            now_r, was_r = val[0], old[nm][0]
-            moves.append({"name": val[1], "pos": val[2], "now": now_r, "was": was_r,
-                          "delta": was_r - now_r})
-    return {"latest": latest, "prior": prior, "span": (date(latest) - date(prior)).days, "stale": False, "moves": moves}
+    window = [d for d in days[:-1] if (date(latest) - date(d)).days <= window_days]
+    new = hist["days"][latest]
+    prior = next((d for d in window if len(_shared(hist["days"][d], new)) >= MIN_SHARED_SITES), None)
+    if prior is None:
+        return {**none, "latest": latest, "mismatch": bool(window)}
+    old = hist["days"][prior]
+    return {**none, "latest": latest, "prior": prior, "span": (date(latest) - date(prior)).days,
+            "sites": _shared(old, new), "dropped": sorted(set(old["sites"]) ^ set(new["sites"])),
+            "moves": _compare(old, new, hist["players"])}
 
 
 def adp_lookup(season: int | None = None) -> Dict[str, float]:

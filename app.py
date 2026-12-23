@@ -5127,9 +5127,9 @@ def render_adp() -> None:
     if not mv["moves"]:
         st.caption(f"Move: {_no_movement(mv)}")
     elif any(move_map.values()):
-        st.caption(f"Move: {_day(mv['prior'])} to {_day(mv['latest'])}.")
+        st.caption(f"Move: {_day(mv['prior'])} to {_day(mv['latest'])}.{_site_change(mv)}")
     else:
-        st.caption(f"Move: no player changed rank from {_day(mv['prior'])} to {_day(mv['latest'])}.")
+        st.caption(f"Move: no player changed rank from {_day(mv['prior'])} to {_day(mv['latest'])}.{_site_change(mv)}")
 
 
 def _day(iso: str) -> str:
@@ -5139,6 +5139,19 @@ def _day(iso: str) -> str:
         return str(iso)
 
 
+def _names(xs: list) -> str:
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+def _site_change(mv: dict) -> str:
+    """Says so when a site fed only one of the two days compared."""
+    gone = mv["dropped"]
+    if not gone:
+        return ""
+    return (f" {_names(gone)} {'was' if len(gone) == 1 else 'were'} only in one of the two lists, "
+            f"so both are ranked without {'it' if len(gone) == 1 else 'them'}.")
+
+
 def _no_movement(mv: dict) -> str:
     """Why there are no ADP moves to show, in dates."""
     last = mv.get("latest")
@@ -5146,6 +5159,9 @@ def _no_movement(mv: dict) -> str:
         return "not enough history yet. One ranking is saved a day, and it takes two to compare."
     if mv["stale"]:
         return f"not enough history yet. The last ranking saved is from {_day(last)}, too old to call recent."
+    if mv["mismatch"]:
+        return (f"nothing to compare fairly. Too few of the same draft sites reported on {_day(last)} "
+                "and earlier in this window.")
     return f"not enough history yet. Rankings are saved daily, starting {_day(last)}, and it takes two to compare."
 
 
@@ -6284,7 +6300,7 @@ def render_adp_freshness() -> None:
         st.caption("Averaged across " + ", ".join(ADP_META.get("sources", [])) + f". Updated {when}.")
         with st.expander("Source status"):
             for k, v in ADP_META.get("status", {}).items():
-                st.write(f"{'OK' if v.startswith('ok') else 'FAILED'} · **{k}** — {v}")
+                st.write(f"{'OK' if v.startswith('ok') else 'SKIPPED' if v.startswith('IGNORED') else 'FAILED'} · **{k}** — {v}")
     else:
         st.warning("No ADP pulled yet. It fills in with the next daily refresh.")
 

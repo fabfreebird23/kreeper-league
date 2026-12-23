@@ -13,6 +13,7 @@ from kreeper import config, sleeper  # noqa: E402
 from kreeper.adp import consensus, espn  # noqa: E402
 from kreeper.adp.base import AdpRow  # noqa: E402
 
+ROOT = Path(__file__).resolve().parent.parent
 PLAYERS = {
     "1": {"full_name": "Kenneth Walker", "position": "RB", "team": "KC", "active": True},
     "2": {"full_name": "Kenneth Walker", "position": "WR", "team": None, "active": False},
@@ -61,13 +62,16 @@ def test_load_never_returns_nan_even_from_an_old_file_with_sleeper_down(monkeypa
     assert consensus.load(2026)["position"].tolist() == [""]
 
 
-def test_movement_reads_old_snapshots_under_todays_names(tmp_path):
-    hist = {"2026-07-01": {"kenwalker": [18, "Ken Walker", "nan"],
-                           "kennethwalkeriii": [28, "Kenneth Walker III", "RB"]},
-            "2026-07-05": {"kennethwalkeriii": [16, "Kenneth Walker III", "RB"]}}
-    (tmp_path / "adp_history_2026.json").write_text(json.dumps(hist))
-    assert consensus.adp_movement(2026, today="2026-07-05")["moves"] == [
-        {"name": "Kenneth Walker III", "pos": "RB", "now": 16, "was": 18, "delta": 2}]
+def test_days_saved_before_sites_were_recorded_load_but_are_never_compared(tmp_path, monkeypatch):
+    flat = {"2026-07-01": {"a": [18, "A", "nan"]}, "2026-07-04": {"a": [16, "A", "RB"]}}
+    (tmp_path / "adp_history_2026.json").write_text(json.dumps(flat))
+    mv = consensus.adp_movement(2026, today="2026-07-05")
+    assert (mv["moves"], mv["latest"], mv["mismatch"]) == ([], "2026-07-04", True)
+    # and the daily job still adds to and prunes that file
+    _build(monkeypatch, [AdpRow(s, "A", "RB", "", 1.0) for s in ("CBS", "MFL", "NFFC")])
+    assert consensus.snapshot(2026, day="2026-07-05", keep_days=2) == 2
+    days = json.loads((tmp_path / "adp_history_2026.json").read_text())["days"]
+    assert {d: v["sites"] for d, v in days.items()} == {"2026-07-04": None, "2026-07-05": ["CBS", "MFL", "NFFC"]}
 
 
 def _espn(monkeypatch, adps):
@@ -87,7 +91,8 @@ def test_espns_flat_out_of_season_adp_is_an_error_not_a_ranking(monkeypatch):
 
 def _history(tmp_path, *days):
     (tmp_path / "adp_history_2026.json").write_text(json.dumps(
-        {d: {"a": [10 - i, "A", "RB"]} for i, d in enumerate(days)}))
+        {"players": {"a": ["A", "RB"]},
+         "days": {d: {"sites": ["CBS", "MFL", "NFFC"], "adp": {"a": [10 - i] * 3}} for i, d in enumerate(days)}}))
 
 
 def test_movement_never_reaches_outside_its_window(tmp_path):
@@ -123,7 +128,7 @@ def test_snapshots_are_capped(tmp_path):
     for i in range(1, 6):
         n = consensus.snapshot(2026, day=f"2026-12-0{i}", keep_days=3)
     assert n == 3
-    assert sorted(json.loads((tmp_path / "adp_history_2026.json").read_text())) == ["2026-12-03", "2026-12-04", "2026-12-05"]
+    assert sorted(json.loads((tmp_path / "adp_history_2026.json").read_text())["days"]) == ["2026-12-03", "2026-12-04", "2026-12-05"]
 
 
 def test_the_daily_workflow_commits_the_history():
@@ -132,15 +137,88 @@ def test_the_daily_workflow_commits_the_history():
     assert "data/adp_history_*.json" in added[0]
 
 
-def test_the_saved_history_has_no_source_change_in_it():
-    # Nov 9 to Dec 22 was rebuilt from old daily lists without ESPN (every
-    # player at 170 from Dec 8) and MFL (gone from Dec 11), like today's list.
-    root = Path(__file__).resolve().parent.parent
-    hist = json.loads((root / "data" / "adp_history_2026.json").read_text())
-    days = [d for d in sorted(hist) if "2026-11-09" <= d <= "2026-12-22"]
-    if not days:  # aged out of the 45 kept
-        return
-    for d in days:
-        ranks = [r for r, _name, _pos in hist[d].values()]
-        assert sorted(ranks) == list(range(1, 562)), d
-        assert not any(name == "nan" or pos == "nan" for _r, name, pos in hist[d].values()), d
+SITES = ("CBS", "DraftKings", "MFL", "NFFC")
+NAMES = [f"Player {chr(65 + i // 26)}{chr(65 + i % 26)}" for i in range(40)]
+
+
+def _run_day(monkeypatch, day, order=NAMES, sites=SITES, espn=None):
+    """One daily run, from the sites' answers to the saved day. MFL sees the
+    players the other way round, so its coming or going shakes every average."""
+    def fg(season, scoring):
+        return [AdpRow(s, n, "RB", "", float(i + 1 if s != "MFL" else 2 * len(order) - 2 * i))
+                for s in sites for i, n in enumerate(order)]
+
+    def sleeper_down(season, scoring):
+        raise ValueError("no rows")
+    monkeypatch.setattr(config, "adp_sources", lambda: {"espn": espn is not None, "footballguys": True, "sleeper": True})
+    monkeypatch.setattr(consensus, "PROVIDERS", {
+        "footballguys": fg, "sleeper": sleeper_down,
+        "espn": lambda s, sc: [AdpRow("ESPN", n, "RB", "", a) for n, a in zip(NAMES, espn)]})
+    consensus.build(2026, "ppr")
+    consensus.snapshot(2026, day=day)
+    return consensus.adp_movement(2026, 7, today=day)
+
+
+def _moved(mv):
+    return {m["name"]: m["delta"] for m in mv["moves"] if m["delta"]}
+
+
+def _swapped():
+    return [NAMES[1], NAMES[0], *NAMES[2:]]
+
+
+def test_daily_run_with_the_same_sites_shows_real_moves(monkeypatch):
+    _run_day(monkeypatch, "2026-08-01", sites=SITES[:2] + SITES[3:])
+    mv = _run_day(monkeypatch, "2026-08-02", order=_swapped(), sites=SITES[:2] + SITES[3:])
+    assert _moved(mv) == {NAMES[0]: -1, NAMES[1]: 1}
+    assert (mv["sites"], mv["dropped"]) == (["CBS", "DraftKings", "NFFC"], [])
+
+
+@pytest.mark.parametrize("first,second", [(SITES, ("CBS", "DraftKings", "NFFC")), (("CBS", "DraftKings", "NFFC"), SITES)],
+                         ids=["dropped out", "came back"])
+def test_a_site_coming_or_going_moves_nobody(monkeypatch, first, second):
+    _run_day(monkeypatch, "2026-08-01", sites=first)
+    before = consensus.load(2026).set_index("name")["consensus_adp"]
+    mv = _run_day(monkeypatch, "2026-08-02", sites=second)
+    assert (consensus.load(2026).set_index("name")["consensus_adp"] != before).any()  # the averages did change
+    assert (mv["sites"], mv["dropped"]) == (["CBS", "DraftKings", "NFFC"], ["MFL"])
+    assert len(mv["moves"]) == 40 and _moved(mv) == {}
+    # and a real move that day still shows
+    assert _moved(_run_day(monkeypatch, "2026-08-02", order=_swapped(), sites=second)) == {NAMES[0]: -1, NAMES[1]: 1}
+
+
+def test_espn_junk_is_not_used_or_recorded(monkeypatch):
+    good = [float(40 - i) for i in range(40)]
+    _run_day(monkeypatch, "2026-08-01", espn=good)
+    for junk in ([170.0] * 40, [1.0, 2.0] + [170.0] * 38):
+        mv = _run_day(monkeypatch, "2026-08-02", espn=junk)
+        assert "ESPN" not in consensus.load(2026).columns
+        assert consensus.load_meta(2026)["status"]["ESPN"].startswith("IGNORED")
+        assert (mv["dropped"], _moved(mv)) == (["ESPN"], {})
+
+
+def test_one_players_listing_coming_or_going_does_not_move_him(tmp_path):
+    adp = {"a": [1, 1, 1], "b": [2, 2, 2], "c": [3, 3, 3]}
+    (tmp_path / "adp_history_2026.json").write_text(json.dumps({
+        "players": {k: [k.upper(), "RB"] for k in "abc"},
+        "days": {"2026-08-01": {"sites": ["CBS", "MFL", "NFFC"], "adp": {**adp, "a": [1, None, 1]}},
+                 "2026-08-02": {"sites": ["CBS", "MFL", "NFFC"], "adp": {**adp, "a": [1, 90, 1]}}}}))
+    assert _moved(consensus.adp_movement(2026, today="2026-08-02")) == {}
+
+
+def test_too_few_shared_sites_is_said_not_shown(monkeypatch):
+    _run_day(monkeypatch, "2026-08-01", sites=("CBS", "DraftKings", "NFFC"))
+    mv = _run_day(monkeypatch, "2026-08-02", sites=("CBS", "MFL"))
+    assert (mv["moves"], mv["mismatch"], mv["latest"]) == ([], True, "2026-08-02")
+    # the next full day reaches past the thin one
+    assert _run_day(monkeypatch, "2026-08-03", sites=("CBS", "DraftKings", "NFFC"))["prior"] == "2026-08-01"
+
+
+def test_every_saved_day_names_its_sites():
+    hist = json.loads((ROOT / "data" / "adp_history_2026.json").read_text())
+    for day, d in hist["days"].items():
+        assert len(d["sites"]) >= 1, day
+        assert all(len(v) == len(d["sites"]) for v in d["adp"].values()), day
+        assert "nan" not in d["adp"] and set(d["adp"]) <= set(hist["players"]), day
+        if "2026-11-09" <= day <= "2026-12-22":  # rebuilt without ESPN and MFL
+            assert d["sites"] == ["CBS", "DraftKings", "Drafters", "NFFC", "Underdog"], day
