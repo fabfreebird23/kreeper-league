@@ -22,3 +22,20 @@ def test_simulate_title_odds_sum_to_100():
     assert out["teams"]["a"]["title_pct"] > out["teams"]["d"]["title_pct"]
     # without round_weeks the output is unchanged (stakes.py relies on that)
     assert "title_pct" not in playoffs.simulate(t, sched, 4, n_sims=200)["teams"]["a"]
+
+
+def _grid():
+    from pathlib import Path
+    return (Path(__file__).resolve().parent.parent / "kreeper/static/grid_playoffs.html").read_text()
+
+
+def test_phone_views_fit_whole_name_plates_not_their_centres():
+    src = _grid()
+    for seeds in ("[1, 2, 3, 4]", "[5, 6, 7, 8]", "[g.pa_seed, g.pb_seed]"):
+        assert f"plateFit({seeds})" in src
+
+
+def test_round_two_views_put_both_managers_in_the_frame():
+    src = _grid()
+    assert "vsFit(key, 'phone')" in src and "vsFit(key, 'desk')" in src
+    assert "vs:D.mineKey" in src and "vs = key;" in src
