@@ -4952,21 +4952,23 @@ def render_odds() -> None:
         keepers = ", ".join(r["Best"][:3]) or "—"
         body.append(
             f'<tr><td class="rk">{i+1}</td>'
-            f'<td class="pl">{r["Team"]} {tag}</td>'
+            f'<td class="pl">{r["Team"]} {tag}<i class="ph">{r["Record"]} &middot; Keeper Rk {r["KeeperRk"]}/{n}'
+            f' &middot; Value {r["KeepVal"]:+d}</i></td>'
             f'<td class="num" style="font-weight:600;">{r["Odds"]}</td>'
             f'<td class="num">{"&mdash;" if r["Out"] else str(r["Win %"]) + "%"}</td>'
-            f'<td class="num">{r["Record"]}</td>'
-            f'<td class="num">{r["KeeperRk"]}/{n}</td>'
-            f'<td class="num">{r["KeepVal"]:+d}</td>'
+            f'<td class="num wide">{r["Record"]}</td>'
+            f'<td class="num wide">{r["KeeperRk"]}/{n}</td>'
+            f'<td class="num wide">{r["KeepVal"]:+d}</td>'
             f'<td style="font-size:12px;opacity:.85;">{keepers}</td></tr>'
         )
     head = ('<tr><th>#</th><th>Team</th><th>Odds</th><th>Win&nbsp;%</th>'
-            '<th>3-Yr&nbsp;W-L</th><th>Keeper&nbsp;Rk</th><th>Keeper&nbsp;Value</th>'
+            '<th class="wide">3-Yr&nbsp;W-L</th><th class="wide">Keeper&nbsp;Rk</th><th class="wide">Keeper&nbsp;Value</th>'
             '<th>Top Keepers</th></tr>')
     st.markdown('<div class="neonwrap"><table class="lb lb-odds"><thead>' + head
                 + '</thead><tbody>' + "".join(body) + '</tbody></table></div>',
                 unsafe_allow_html=True)
-    st.caption("Keeper Rk = strength of your core · Keeper Value = rounds gained by keeping.")
+    st.caption("W-L is the last three years · Keeper Rk = strength of your core · "
+               "Keeper Value = rounds gained by keeping.")
 
 
 def render_draft_board() -> None:

@@ -109,3 +109,12 @@ def test_no_developer_text_on_the_page():
 
 def test_no_list_scrolls_inside_its_own_box():
     assert not re.search(r"max-height:\d+px;overflow", APP)
+
+
+def test_title_odds_fit_a_phone():
+    """Team, odds and win % stay as columns; the rest folds under the name."""
+    from pathlib import Path
+    src = (Path(__file__).resolve().parent.parent / "app.py").read_text()
+    fn = src[src.index("def render_odds("):src.index("def render_draft_board(")]
+    assert fn.count('num wide') == 3 and fn.count('<th class="wide">') == 3
+    assert '<i class="ph">{r["Record"]}' in fn
